@@ -43,3 +43,6 @@ jobs:
 
       - name: Assets budget (wasm gzip, models manifest)
         run: make assets-check
+
+      - name: First-screen bundle budget (≤ 150 KiB gzip)
+        run: make bundle-check

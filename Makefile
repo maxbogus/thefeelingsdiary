@@ -13,7 +13,7 @@ GITLEAKS ?= gitleaks
 
 .PHONY: help node-check install dev build preview lint lint-critical lint-fix \
         format format-check type-check test test-coverage check ci-critical \
-        secrets-scan assets-check clean
+        secrets-scan assets-check bundle-check clean
 
 help: ## Список целей
 	@printf "\n\033[1mthefeelingsdiary\033[0m — локальный дневник чувств\n\n"
@@ -60,7 +60,7 @@ test: ## Vitest (один прогон)
 test-coverage: ## Vitest с покрытием
 	$(YARN) test:coverage
 
-check: lint type-check test assets-check ## Полная локальная проверка
+check: lint type-check test build assets-check bundle-check ## Полная локальная проверка (собирает dist)
 
 ci-critical: node-check lint-critical format-check type-check ## Быстрый гейт (pre-push, < 30 с)
 
@@ -73,6 +73,9 @@ secrets-scan: ## gitleaks по индексированным изменения
 
 assets-check: ## Манифест ассетов и бюджет WASM (ADR-003)
 	node scripts/check-assets.mjs
+
+bundle-check: ## Бюджет первого экрана: JS ≤ 150 КиБ gzip (SPEC §6)
+	node scripts/check-bundle.mjs
 
 clean: ## Удалить артефакты сборки
 	rm -rf dist coverage node_modules/.vite .vite
