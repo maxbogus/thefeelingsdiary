@@ -1,0 +1,26 @@
+#!/usr/bin/env sh
+# commit-msg — Conventional Commits (правило 07-dev-workflow).
+set -e
+
+msg_file="$1"
+first_line=$(head -n 1 "$msg_file")
+
+case "$first_line" in
+  Merge* | Revert* | fixup!* | squash!*)
+    exit 0
+    ;;
+esac
+
+pattern='^(feat|fix|chore|docs|style|refactor|test|perf|build|ci|revert)(\([a-z0-9._/-]+\))?!?: .{3,}$'
+
+if printf '%s' "$first_line" | grep -Eq "$pattern"; then
+  exit 0
+fi
+
+echo "❌ Сообщение коммита не соответствует Conventional Commits:"
+echo "   $first_line"
+echo ""
+echo "   Формат: <type>(<scope>): <subject>"
+echo "   Типы: feat fix chore docs style refactor test perf build ci revert"
+echo "   Пример: feat(editor): сохранять черновик при blur"
+exit 1

@@ -1,0 +1,27 @@
+#!/usr/bin/env sh
+# pre-commit — thefeelingsdiary
+# 1) gitleaks по индексированным файлам, 2) lint-staged (ESLint --fix + Prettier).
+# Паттерн — из донора finance_academy (donors.md §1.1).
+set -e
+
+# Подхватить Node из .nvmrc: под Node 25 ломаются тесты хранилища,
+# поэтому make node-check намеренно падает и просит `nvm use`.
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.nvm/nvm.sh"
+  nvm use --silent >/dev/null 2>&1 || true
+fi
+
+if command -v gitleaks >/dev/null 2>&1; then
+  if ! gitleaks protect --staged --no-color --redact; then
+    echo ""
+    echo "❌ gitleaks: в индексированных изменениях найден секрет."
+    echo "   Реальный секрет → ротация и amend."
+    echo "   Ложное срабатывание → правка .gitleaks.toml (не отключать хук)."
+    exit 1
+  fi
+else
+  echo "⚠ gitleaks не установлен — проверка секретов пропущена."
+fi
+
+yarn lint-staged

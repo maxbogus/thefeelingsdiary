@@ -1,0 +1,12 @@
+#!/usr/bin/env sh
+# pre-push — быстрый гейт (< 30 с). Полный прогон тестов живёт в CI.
+set -e
+
+# То же, что в pre-commit: без этого `make ci-critical` упадёт на node-check.
+if [ -s "$HOME/.nvm/nvm.sh" ]; then
+  # shellcheck disable=SC1091
+  . "$HOME/.nvm/nvm.sh"
+  nvm use --silent >/dev/null 2>&1 || true
+fi
+
+make ci-critical
