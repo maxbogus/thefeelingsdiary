@@ -1,0 +1,24 @@
+# ============================================================================
+# thefeelingsdiary — конфигурация gitleaks
+# ----------------------------------------------------------------------------
+# Запуск: gitleaks protect --staged  (pre-commit) / gitleaks detect (аудит)
+# Паттерн взят из донора finance_academy (политика donors.md §1.1).
+# ============================================================================
+
+title = "thefeelingsdiary"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Плейсхолдеры и тестовые фикстуры"
+paths = [
+  '''\.env\.example$''',
+  '''docs/.*\.md$''',
+  '''src/.*\.test\.tsx?$''',
+  '''package-lock\.json$''',
+  '''yarn\.lock$''',
+]
+regexes = [
+  '''(EXAMPLE|PLACEHOLDER|changeme|<your-)''',
+]
