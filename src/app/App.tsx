@@ -1,6 +1,7 @@
 import type { IDBPDatabase } from 'idb';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useDiary } from '@/app/store';
+import type { Mood } from '@/entities/entry/schema';
 import alphaFunctionLogo from '@/app/assets/alpha-function-logo.svg';
 import vkLogo from '@/app/assets/vk-logo.svg';
 import { EntryList } from '@/features/list/EntryList';
@@ -40,15 +41,21 @@ const EntryEditor = lazy(async () => {
 
 type Stage = 'booting' | 'migration' | 'diary' | 'error';
 
+/** Сколько живёт тост «Запись удалена — Отменить» (TFD-1.22). */
+const UNDO_TIMEOUT = 10_000;
+
 export function App(): ReactElement {
   const entries = useDiary((state) => state.entries);
   const selectedId = useDiary((state) => state.selectedId);
   const error = useDiary((state) => state.error);
+  const lastDeleted = useDiary((state) => state.lastDeleted);
   const init = useDiary((state) => state.init);
   const select = useDiary((state) => state.select);
   const createEntry = useDiary((state) => state.createEntry);
   const saveEntry = useDiary((state) => state.saveEntry);
   const removeEntry = useDiary((state) => state.removeEntry);
+  const restoreLastDeleted = useDiary((state) => state.restoreLastDeleted);
+  const dismissDeleted = useDiary((state) => state.dismissDeleted);
 
   const [stage, setStage] = useState<Stage>('booting');
   const [legacy, setLegacy] = useState<LegacyReadResult | null>(null);
@@ -111,6 +118,18 @@ export function App(): ReactElement {
 
   const existingKeys = useMemo(() => existingLegacyKeys(entries), [entries]);
 
+  // Тост живёт ограниченно: удаление уже применено, «Отменить» — окно возможностей,
+  // а не второй диалог подтверждения.
+  useEffect(() => {
+    if (lastDeleted === null) return undefined;
+    const timer = setTimeout(() => {
+      dismissDeleted();
+    }, UNDO_TIMEOUT);
+    return () => {
+      clearTimeout(timer);
+    };
+  }, [lastDeleted, dismissDeleted]);
+
   const handleApply = async (plan: MigrationPlan): Promise<void> => {
     const db = dbRef.current;
     const repo = repoRef.current;
@@ -172,6 +191,18 @@ export function App(): ReactElement {
 
   const selected = entries.find((entry) => entry.id === selectedId) ?? null;
 
+  /**
+   * Тап по настроению: если запись открыта — это её настроение (иначе выбор
+   * оставался невидимым и плодил пустые копии), если нет — создаём запись (US-3).
+   */
+  const handleQuickMood = (mood: Mood): void => {
+    if (selected !== null) {
+      void saveEntry(selected.id, { mood });
+      return;
+    }
+    void createEntry(mood);
+  };
+
   return (
     <div className="app">
       {/* Шапка старого сайта: 56px, #F6F6F6, «Feelings diary» 20/24 Nunito 800. */}
@@ -204,10 +235,9 @@ export function App(): ReactElement {
           <EntryList
             entries={entries}
             selectedId={selectedId}
+            selectedMood={selected?.mood ?? null}
             onSelect={select}
-            onCreate={(mood) => {
-              void createEntry(mood);
-            }}
+            onQuickMood={handleQuickMood}
             onDelete={(id) => {
               void removeEntry(id);
             }}
@@ -226,6 +256,9 @@ export function App(): ReactElement {
                   }}
                   onClose={() => {
                     select(null);
+                  }}
+                  onDelete={() => {
+                    void removeEntry(selected.id);
                   }}
                 />
               </Suspense>
@@ -247,14 +280,38 @@ export function App(): ReactElement {
             <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" fill="currentColor" />
           </svg>
         </button>
+
+        {/* После удаления: тост вместо модального confirm (TFD-1.22). */}
+        {lastDeleted === null ? null : (
+          <div className="toast" role="status">
+            <span className="toast__text">Запись удалена</span>
+            <button
+              type="button"
+              className="toast__action"
+              onClick={() => {
+                void restoreLastDeleted();
+              }}
+            >
+              Отменить
+            </button>
+            <button
+              type="button"
+              className="toast__close"
+              aria-label="Скрыть уведомление"
+              onClick={dismissDeleted}
+            >
+              ×
+            </button>
+          </div>
+        )}
       </main>
 
       <footer className="app-footer">
         <div className="app-footer__row">
           <p className="app-footer__status">
             {persisted === true
-              ? 'Браузер не вычистит данные без спроса'
-              : 'Данные могут исчезнуть при очистке кеша — сделайте бэкап'}
+              ? 'Дневник хранится на этом устройстве и защищён от автоматической очистки'
+              : 'Дневник хранится на этом устройстве. Сохраните копию — браузер может удалить данные'}
             {estimate?.usage == null ? '' : ` · Занято ${formatBytes(estimate.usage)}`}
           </p>
         </div>

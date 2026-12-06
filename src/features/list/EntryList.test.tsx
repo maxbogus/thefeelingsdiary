@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { emptyDoc, type Entry } from '@/entities/entry/schema';
+import { describe, expect, it, vi } from 'vitest';
+import { emptyDoc, type Entry, type Mood } from '@/entities/entry/schema';
 import { EntryList } from '@/features/list/EntryList';
 import { formatDate, preview } from '@/features/list/entry-format';
 
@@ -23,24 +23,36 @@ const noop = (): void => {
   /* пусто */
 };
 
-afterEach(() => {
-  vi.unstubAllGlobals();
-});
+interface RenderOptions {
+  readonly entries?: readonly Entry[];
+  readonly selectedId?: string | null;
+  readonly selectedMood?: Mood | null;
+  readonly onSelect?: (id: string) => void;
+  readonly onQuickMood?: (mood: Mood) => void;
+  readonly onDelete?: (id: string) => void;
+}
+
+function renderList(options: RenderOptions = {}): void {
+  render(
+    <EntryList
+      entries={options.entries ?? []}
+      selectedId={options.selectedId ?? null}
+      selectedMood={options.selectedMood ?? null}
+      onSelect={options.onSelect ?? noop}
+      onQuickMood={options.onQuickMood ?? noop}
+      onDelete={options.onDelete ?? noop}
+    />,
+  );
+}
 
 describe('EntryList', () => {
   it('показывает месячные заголовки и карточки записей', () => {
-    render(
-      <EntryList
-        entries={[
-          makeEntry('декабрь'),
-          makeEntry('ноябрь', { createdAt: new Date(2026, 10, 2).toISOString() }),
-        ]}
-        selectedId={null}
-        onSelect={noop}
-        onCreate={noop}
-        onDelete={noop}
-      />,
-    );
+    renderList({
+      entries: [
+        makeEntry('декабрь'),
+        makeEntry('ноябрь', { createdAt: new Date(2026, 10, 2).toISOString() }),
+      ],
+    });
 
     expect(screen.getByRole('heading', { name: 'Дневник чувств' })).toBeVisible();
     expect(screen.getByText(/Декабрь 2026/)).toBeVisible();
@@ -50,94 +62,75 @@ describe('EntryList', () => {
 
   it('создаёт запись одним касанием по настроению (US-3)', async () => {
     const user = userEvent.setup();
-    const onCreate = vi.fn();
-    render(
-      <EntryList
-        entries={[]}
-        selectedId={null}
-        onSelect={noop}
-        onCreate={onCreate}
-        onDelete={noop}
-      />,
-    );
+    const onQuickMood = vi.fn();
+    renderList({ onQuickMood });
 
     await user.click(screen.getByRole('button', { name: 'Плохо' }));
 
-    expect(onCreate).toHaveBeenCalledWith('terrible');
+    expect(onQuickMood).toHaveBeenCalledWith('terrible');
   });
 
-  it('удаляет только после подтверждения', async () => {
+  it('показывает настроение открытой записи в быстрой панели (TFD-1.20)', () => {
+    renderList({ entries: [makeEntry('запись')], selectedId: 'запись', selectedMood: 'normal' });
+
+    expect(screen.getByRole('button', { name: 'Нормально' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Хорошо' })).toHaveAttribute('aria-pressed', 'false');
+  });
+
+  it('удаляет по отдельной кнопке, не открывая запись (TFD-1.22)', async () => {
     const user = userEvent.setup();
     const onDelete = vi.fn();
-    const confirm = vi.fn(() => false);
-    vi.stubGlobal('confirm', confirm);
+    const onSelect = vi.fn();
+    renderList({ entries: [makeEntry('запись')], onDelete, onSelect });
 
-    render(
-      <EntryList
-        entries={[makeEntry('запись')]}
-        selectedId={null}
-        onSelect={noop}
-        onCreate={noop}
-        onDelete={onDelete}
-      />,
-    );
+    await user.click(screen.getByRole('button', { name: /Удалить запись/ }));
 
-    await user.click(screen.getByRole('button', { name: 'Удалить' }));
-    expect(confirm).toHaveBeenCalled();
-    expect(onDelete).not.toHaveBeenCalled();
-
-    confirm.mockReturnValue(true);
-    await user.click(screen.getByRole('button', { name: 'Удалить' }));
-    expect(onDelete).toHaveBeenCalledTimes(1);
+    expect(onDelete).toHaveBeenCalledWith('запись');
+    expect(onSelect).not.toHaveBeenCalled();
   });
 
   it('открывает запись по клику на карточку', async () => {
     const user = userEvent.setup();
     const onSelect = vi.fn();
+    renderList({ entries: [makeEntry('запись')], onSelect });
 
-    render(
-      <EntryList
-        entries={[makeEntry('запись')]}
-        selectedId={null}
-        onSelect={onSelect}
-        onCreate={noop}
-        onDelete={noop}
-      />,
-    );
+    await user.click(screen.getByRole('button', { name: /Открыть запись «запись»/ }));
+    expect(onSelect).toHaveBeenCalledWith('запись');
+  });
 
-    await user.click(screen.getByRole('button', { name: 'Открыть запись запись' }));
+  it('дата входит в кликабельную область карточки (Fitts, TFD-1.21)', async () => {
+    const user = userEvent.setup();
+    const onSelect = vi.fn();
+    renderList({ entries: [makeEntry('запись')], onSelect });
+
+    await user.click(screen.getByText('07.12.2026'));
     expect(onSelect).toHaveBeenCalledWith('запись');
   });
 
   it('корректно показывает запись без текста и без настроения', () => {
-    render(
-      <EntryList
-        entries={[makeEntry('пустая', { title: '', mood: null })]}
-        selectedId={null}
-        onSelect={noop}
-        onCreate={noop}
-        onDelete={noop}
-      />,
-    );
+    renderList({ entries: [makeEntry('пустая', { title: '', mood: null })] });
 
     expect(screen.getByText('Без названия')).toBeVisible();
     expect(screen.getByText('Пустая запись')).toBeVisible();
-    expect(screen.getByLabelText('Настроение не выбрано')).toBeVisible();
+    // Настроение озвучивается доступным именем карточки: aria-label на span без роли
+    // скринридеры игнорируют (TFD-1.26).
+    expect(screen.getByRole('button', { name: /Настроение: не выбрано/ })).toBeVisible();
   });
 
   it('подсвечивает выбранную запись фоном, а не рамкой (TFD-1.17)', () => {
-    render(
-      <EntryList
-        entries={[makeEntry('выбранная')]}
-        selectedId="выбранная"
-        onSelect={noop}
-        onCreate={noop}
-        onDelete={noop}
-      />,
-    );
+    renderList({ entries: [makeEntry('выбранная')], selectedId: 'выбранная' });
 
-    const row = screen.getByRole('button', { name: 'Открыть запись выбранная' }).closest('li');
+    const row = screen.getByRole('button', { name: /Открыть запись «выбранная»/ }).closest('li');
     expect(row).toHaveClass('entry--active');
+  });
+
+  it('объясняет пустое состояние', () => {
+    renderList();
+
+    expect(screen.getByText(/Записей пока нет/)).toBeVisible();
   });
 });
 

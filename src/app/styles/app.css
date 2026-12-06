@@ -135,6 +135,49 @@
   outline-offset: 3px;
 }
 
+/* Тост удаления: слой выше FAB, ниже ничего не блокирует (TFD-1.22). */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: 120px;
+  transform: translateX(-50%);
+  z-index: 40;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  max-width: calc(100% - 2 * var(--space-3));
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-text);
+  color: #ffffff;
+  box-shadow: var(--shadow-fab);
+}
+
+.toast__text {
+  margin: 0;
+  font: var(--type-p);
+  color: inherit;
+}
+
+.toast__action {
+  font: var(--type-button);
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.4);
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.toast__close {
+  font: var(--type-button);
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
 /* ---------- служебные экраны ---------- */
 
 .boot {
@@ -247,13 +290,6 @@
   letter-spacing: var(--tracking-ui);
 }
 
-.list__hint {
-  margin: 0;
-  padding: 0 var(--space-3);
-  font: var(--type-date);
-  color: var(--color-text-faint);
-}
-
 .quick {
   margin: 0;
   padding: var(--space-2) var(--space-3);
@@ -264,6 +300,13 @@
   margin: 0 0 var(--space-2);
   font: var(--type-p);
   color: var(--color-text-muted);
+}
+
+/* Подсказка живёт рядом с настроением, а не в конце списка (TFD-1.27). */
+.quick__hint {
+  margin: var(--space-2) 0 0;
+  font: var(--type-date);
+  color: var(--color-text-faint);
 }
 
 .mood {
@@ -284,8 +327,14 @@
 
 .mood__button[aria-pressed='true'] {
   border-color: currentColor;
-  box-shadow: inset 0 0 0 1px currentColor;
+  box-shadow: inset 0 0 0 2px currentColor;
   font-weight: 700;
+}
+
+/* Выбранное настроение должно читаться без приглядывания (TFD-1.25). */
+.mood__button[aria-pressed='true']::after {
+  content: '✓';
+  margin-left: 6px;
 }
 
 .mood__button--good {
@@ -330,6 +379,22 @@
   color: var(--color-text-faint);
 }
 
+/* Подзаголовок дня внутри месяца (TFD-1.23): 12/24 Roboto, как дата записи. */
+.day__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-1);
+  font: var(--type-date);
+  color: var(--color-text-muted);
+}
+
+.day__count {
+  font: var(--type-date);
+  color: var(--color-text-faint);
+}
+
 .month__entries {
   list-style: none;
   margin: 0;
@@ -343,10 +408,12 @@
   color: var(--color-text-faint);
 }
 
-/* Legacy `.listItem`: padding-left 16, hover #F6F6F6, без рамок и радиусов. */
+/* Legacy `.listItem`: padding-left 16, hover #F6F6F6, без рамок и радиусов.
+   Две колонки: карточка-кнопка и отдельная зона удаления (TFD-1.21). */
 .entry {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
   padding-left: var(--space-3);
 }
 
@@ -357,7 +424,7 @@
 
 .entry__open {
   display: grid;
-  grid-template-columns: auto 1fr;
+  grid-template-columns: auto minmax(0, 1fr);
   column-gap: var(--space-2);
   width: 100%;
   padding: 0;
@@ -391,20 +458,31 @@
   white-space: nowrap;
 }
 
-/* Legacy `.entryDate`: 12/24 Roboto 400, #B8BCC2. */
+/* Legacy `.entryDate`: 12/24 Roboto 400, #B8BCC2. Дата живёт внутри карточки,
+   поэтому клик по ней тоже открывает запись (Fitts, TFD-1.21). */
 .entry__meta {
+  grid-column: 2;
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: var(--space-2);
-  padding-right: var(--space-3);
+  padding-bottom: var(--space-1);
   font: var(--type-date);
   color: var(--color-text-faint);
 }
 
-.entry__meta .link {
+.entry__delete {
+  padding: 0 var(--space-3) var(--space-1) var(--space-2);
+  font: var(--type-date);
   font-size: 12px;
+  border: 0;
+  background: none;
   color: var(--color-text-muted);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.entry__delete:hover {
+  color: var(--color-text);
 }
 
 .dot {
@@ -449,6 +527,16 @@
 .editor__status {
   font: var(--type-date);
   color: var(--color-text-muted);
+}
+
+.editor__header-right {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.editor__delete {
+  font-size: 12px;
 }
 
 .editor__status--pending {
@@ -514,12 +602,6 @@
   border: 1px solid var(--color-border);
   background: var(--color-bg);
   color: var(--color-text);
-}
-
-.toolbar__count {
-  margin-left: auto;
-  font: var(--type-date);
-  color: var(--color-text-faint);
 }
 
 .prose {

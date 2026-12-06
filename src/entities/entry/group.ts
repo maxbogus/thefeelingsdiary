@@ -16,6 +16,30 @@ export interface MonthGroup {
   readonly entries: readonly Entry[];
 }
 
+/** Группа записей одного дня внутри месяца (TFD-1.23). */
+export interface DayGroup {
+  /** Ключ сортировки: `2026-12-07`. */
+  readonly key: string;
+  /** Подпись: `Сегодня`, `Вчера` или `7 декабря`. */
+  readonly label: string;
+  readonly entries: readonly Entry[];
+}
+
+const MONTH_NAMES_GENITIVE = [
+  'января',
+  'февраля',
+  'марта',
+  'апреля',
+  'мая',
+  'июня',
+  'июля',
+  'августа',
+  'сентября',
+  'октября',
+  'ноября',
+  'декабря',
+] as const;
+
 const MONTH_NAMES = [
   'Январь',
   'Февраль',
@@ -53,6 +77,53 @@ export function groupByMonth(entries: readonly Entry[]): MonthGroup[] {
     const valid = !Number.isNaN(createdAt.getTime());
     const key = valid ? monthKey(createdAt) : 'unknown';
     const label = valid ? monthLabel(createdAt) : 'Без даты';
+
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, { label, entries: [entry] });
+    } else {
+      group.entries.push(entry);
+    }
+  }
+
+  return [...groups.entries()].map(([key, group]) => ({
+    key,
+    label: group.label,
+    entries: group.entries,
+  }));
+}
+
+/** `2026-12-07` по локальной дате: сравнение дней не должно зависеть от TZ. */
+function dayKey(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${String(date.getFullYear())}-${month}-${day}`;
+}
+
+function dayLabel(date: Date, now: Date): string {
+  const key = dayKey(date);
+  if (key === dayKey(now)) return 'Сегодня';
+
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (key === dayKey(yesterday)) return 'Вчера';
+
+  return `${String(date.getDate())} ${MONTH_NAMES_GENITIVE[date.getMonth()] ?? ''}`.trim();
+}
+
+/**
+ * Группирует записи одного месяца по дням (TFD-1.23).
+ *
+ * Подписи «Сегодня»/«Вчера» считаются по локальной дате относительно `now`
+ * (параметр нужен тестам: иначе результат зависел бы от дня прогона).
+ */
+export function groupByDay(entries: readonly Entry[], now: Date = new Date()): DayGroup[] {
+  const groups = new Map<string, { label: string; entries: Entry[] }>();
+
+  for (const entry of entries) {
+    const createdAt = new Date(entry.createdAt);
+    const valid = !Number.isNaN(createdAt.getTime());
+    const key = valid ? dayKey(createdAt) : 'unknown';
+    const label = valid ? dayLabel(createdAt, now) : 'Без даты';
 
     const group = groups.get(key);
     if (group === undefined) {

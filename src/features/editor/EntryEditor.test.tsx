@@ -27,7 +27,9 @@ function makeEntry(overrides: Partial<Entry> = {}): Entry {
 
 describe('EntryEditor', () => {
   it('показывает заголовок, настроение и тулбар паритета', () => {
-    render(<EntryEditor entry={makeEntry()} onSave={vi.fn()} onClose={vi.fn()} />);
+    render(
+      <EntryEditor entry={makeEntry()} onSave={vi.fn()} onClose={vi.fn()} onDelete={vi.fn()} />,
+    );
 
     expect(screen.getByLabelText('Заголовок записи')).toHaveValue('Старый заголовок');
     expect(screen.getByRole('button', { name: 'Нормально' })).toHaveAttribute(
@@ -56,7 +58,9 @@ describe('EntryEditor', () => {
   it('сохраняет заголовок одним патчем после debounce', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<EntryEditor entry={makeEntry()} onSave={onSave} onClose={vi.fn()} />);
+    render(
+      <EntryEditor entry={makeEntry()} onSave={onSave} onClose={vi.fn()} onDelete={vi.fn()} />,
+    );
 
     const input = screen.getByLabelText('Заголовок записи');
     await user.clear(input);
@@ -71,7 +75,9 @@ describe('EntryEditor', () => {
   it('сохраняет настроение отдельным патчем', async () => {
     const user = userEvent.setup();
     const onSave = vi.fn();
-    render(<EntryEditor entry={makeEntry()} onSave={onSave} onClose={vi.fn()} />);
+    render(
+      <EntryEditor entry={makeEntry()} onSave={onSave} onClose={vi.fn()} onDelete={vi.fn()} />,
+    );
 
     await user.click(screen.getByRole('button', { name: 'Плохо' }));
 
@@ -85,10 +91,53 @@ describe('EntryEditor', () => {
   it('закрывает редактор по кнопке «К списку»', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
-    render(<EntryEditor entry={makeEntry()} onSave={vi.fn()} onClose={onClose} />);
+    render(
+      <EntryEditor entry={makeEntry()} onSave={vi.fn()} onClose={onClose} onDelete={vi.fn()} />,
+    );
 
     await user.click(screen.getByRole('button', { name: '← К списку' }));
 
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('дописывает несохранённый патч при размонтировании (TFD-1.19)', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const { unmount } = render(
+      <EntryEditor entry={makeEntry()} onSave={onSave} onClose={vi.fn()} onDelete={vi.fn()} />,
+    );
+
+    const input = screen.getByLabelText('Заголовок записи');
+    await user.clear(input);
+    await user.type(input, 'Ок');
+    // Закрываем до истечения debounce: без flush последние правки терялись.
+    unmount();
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+    expect(onSave.mock.calls[0]?.[0]).toEqual({ title: 'Ок' });
+  });
+
+  it('дописывает патч, когда вкладка уходит в фон (TFD-1.19)', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(
+      <EntryEditor entry={makeEntry()} onSave={onSave} onClose={vi.fn()} onDelete={vi.fn()} />,
+    );
+
+    await user.type(screen.getByLabelText('Заголовок записи'), '!');
+    window.dispatchEvent(new Event('pagehide'));
+
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('удаляет запись из редактора (TFD-1.22)', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    render(
+      <EntryEditor entry={makeEntry()} onSave={vi.fn()} onClose={vi.fn()} onDelete={onDelete} />,
+    );
+
+    await user.click(screen.getByRole('button', { name: 'Удалить' }));
+    expect(onDelete).toHaveBeenCalledTimes(1);
   });
 });

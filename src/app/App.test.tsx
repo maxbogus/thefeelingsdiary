@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App';
@@ -7,7 +7,14 @@ import { openTfdDatabase } from '@/storage/db';
 
 /** Чистим хранилище между тестами: имя БД у приложения фиксированное. */
 beforeEach(async () => {
-  useDiary.setState({ repo: null, entries: [], selectedId: null, error: null, loading: false });
+  useDiary.setState({
+    repo: null,
+    entries: [],
+    selectedId: null,
+    error: null,
+    loading: false,
+    lastDeleted: null,
+  });
   globalThis.localStorage.clear();
 
   const db = await openTfdDatabase();
@@ -74,5 +81,45 @@ describe('App', () => {
     const alpha = screen.getByRole('link', { name: 'Alpha Function' });
     expect(alpha).toHaveAttribute('href', 'https://alpha-function.ru/');
     expect(alpha.querySelector('img')).toHaveAttribute('alt', 'Alpha Function');
+  });
+
+  it('применяет настроение к открытой записи, а не создаёт дубль (TFD-1.20)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Дневник чувств' });
+
+    // Первый тап создаёт запись (US-3) и открывает её.
+    await user.click(screen.getAllByRole('button', { name: 'Хорошо' })[0]!);
+    await screen.findByText('Без названия');
+
+    // Второй тап — уже настроение этой записи, а не новая пустышка.
+    await user.click(screen.getAllByRole('button', { name: 'Плохо' })[0]!);
+
+    await waitFor(() => {
+      expect(useDiary.getState().entries[0]?.mood).toBe('terrible');
+    });
+    expect(useDiary.getState().entries).toHaveLength(1);
+  });
+
+  it('удаляет запись с возможностью отмены вместо confirm (TFD-1.22)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Дневник чувств' });
+
+    await user.click(screen.getByRole('button', { name: 'Новая запись' }));
+    await screen.findByText('Без названия');
+    expect(useDiary.getState().entries).toHaveLength(1);
+
+    await user.click(screen.getByRole('button', { name: /Удалить запись/ }));
+
+    expect(await screen.findByText('Запись удалена')).toBeVisible();
+    expect(useDiary.getState().entries).toHaveLength(0);
+
+    await user.click(screen.getByRole('button', { name: 'Отменить' }));
+
+    await waitFor(() => {
+      expect(useDiary.getState().entries).toHaveLength(1);
+    });
+    expect(screen.queryByText('Запись удалена')).toBeNull();
   });
 });

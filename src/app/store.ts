@@ -23,6 +23,12 @@ export interface DiaryState {
   readonly loading: boolean;
   readonly error: string | null;
   readonly selectedId: string | null;
+  /**
+   * Последняя удалённая запись — живёт до `dismissDeleted()` (TFD-1.22).
+   * Храним целиком, а не id: undo восстанавливает запись тем же `put`, что и миграция,
+   * и не требует похода в IndexedDB до нажатия «Отменить».
+   */
+  readonly lastDeleted: Entry | null;
 
   // Свойства-функции, а не методы: иначе strictTypeChecked ругается на
   // unbound-method при передаче `store.init` в эффект.
@@ -32,6 +38,8 @@ export interface DiaryState {
   readonly createEntry: (mood: Mood | null) => Promise<string | null>;
   readonly saveEntry: (id: string, patch: EntryPatch) => Promise<void>;
   readonly removeEntry: (id: string) => Promise<void>;
+  readonly restoreLastDeleted: () => Promise<void>;
+  readonly dismissDeleted: () => void;
   readonly setError: (message: string | null) => void;
 }
 
@@ -47,6 +55,7 @@ export const useDiary = create<DiaryState>()((set, get) => ({
   loading: false,
   error: null,
   selectedId: null,
+  lastDeleted: null,
 
   async init(repo) {
     set({ repo, loading: true, error: null });
@@ -108,15 +117,42 @@ export const useDiary = create<DiaryState>()((set, get) => ({
     const { repo } = get();
     if (repo === null) return;
 
+    // Запоминаем запись ДО удаления: undo должен вернуть её с тем же id,
+    // иначе ссылки из заметок и `legacyId` перестанут совпадать (TFD-1.22).
+    const deleted = get().entries.find((entry) => entry.id === id) ?? null;
+
     try {
       await withQuotaGuard(() => repo.remove(id));
       set((state) => ({
         entries: state.entries.filter((entry) => entry.id !== id),
         selectedId: state.selectedId === id ? null : state.selectedId,
+        lastDeleted: deleted,
       }));
     } catch (error) {
       set({ error: describeError(error) });
     }
+  },
+
+  async restoreLastDeleted() {
+    const { repo, lastDeleted } = get();
+    if (repo === null || lastDeleted === null) return;
+
+    try {
+      const restored = await withQuotaGuard(() => repo.put(lastDeleted));
+      set((state) => ({
+        entries: [restored, ...state.entries].sort((left, right) =>
+          right.createdAt.localeCompare(left.createdAt),
+        ),
+        lastDeleted: null,
+        error: null,
+      }));
+    } catch (error) {
+      set({ error: describeError(error) });
+    }
+  },
+
+  dismissDeleted() {
+    set({ lastDeleted: null });
   },
 
   setError(message) {

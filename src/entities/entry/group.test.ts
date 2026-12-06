@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupByMonth, monthKey, monthLabel } from '@/entities/entry/group';
+import { groupByDay, groupByMonth, monthKey, monthLabel } from '@/entities/entry/group';
 import { emptyDoc, type Entry } from '@/entities/entry/schema';
 
 function makeEntry(id: string, createdAt: string): Entry {
@@ -58,5 +58,42 @@ describe('groupByMonth', () => {
 
   it('пустой список даёт пустой результат', () => {
     expect(groupByMonth([])).toEqual([]);
+  });
+});
+
+describe('groupByDay', () => {
+  const now = new Date(2026, 11, 7, 18, 0, 0);
+
+  it('помечает сегодня и вчера, остальные дни — датой (TFD-1.23)', () => {
+    const groups = groupByDay(
+      [
+        makeEntry('today', localIso(2026, 11, 7)),
+        makeEntry('yesterday', localIso(2026, 11, 6)),
+        makeEntry('older', localIso(2026, 11, 3)),
+      ],
+      now,
+    );
+
+    expect(groups.map((group) => group.label)).toEqual(['Сегодня', 'Вчера', '3 декабря']);
+    expect(groups.map((group) => group.key)).toEqual(['2026-12-07', '2026-12-06', '2026-12-03']);
+  });
+
+  it('складывает записи одного дня в одну группу, сохраняя порядок', () => {
+    const groups = groupByDay(
+      [makeEntry('a', localIso(2026, 11, 7)), makeEntry('b', localIso(2026, 11, 7))],
+      now,
+    );
+
+    expect(groups).toHaveLength(1);
+    expect(groups[0]?.entries.map((entry) => entry.id)).toEqual(['a', 'b']);
+  });
+
+  it('«Вчера» не ломается на границе месяца и года', () => {
+    const groups = groupByDay([makeEntry('ny', localIso(2026, 0, 1))], new Date(2026, 0, 2, 9));
+    expect(groups[0]?.label).toBe('Вчера');
+  });
+
+  it('некорректная дата попадает в «Без даты»', () => {
+    expect(groupByDay([makeEntry('broken', 'не дата')], now)[0]?.label).toBe('Без даты');
   });
 });

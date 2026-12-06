@@ -1,4 +1,3 @@
-import { CharacterCount } from '@tiptap/extensions/character-count';
 import { Placeholder } from '@tiptap/extensions/placeholder';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -27,6 +26,7 @@ export interface EntryEditorProps {
   readonly entry: Entry;
   readonly onSave: (patch: EntryEditorPatch) => void;
   readonly onClose: () => void;
+  readonly onDelete: () => void;
 }
 
 interface ToolbarAction {
@@ -87,15 +87,24 @@ const ACTIONS: readonly ToolbarAction[] = [
   },
 ];
 
-export function EntryEditor({ entry, onSave, onClose }: EntryEditorProps): ReactElement {
+export function EntryEditor({ entry, onSave, onClose, onDelete }: EntryEditorProps): ReactElement {
   const [title, setTitle] = useState(entry.title);
   const [mood, setMood] = useState<Mood | null>(entry.mood);
-  const [status, setStatus] = useState<'saved' | 'pending'>('saved');
+  // `idle` — ничего не показываем: «Сохранено» на старте не сообщает ничего нового
+  // локальному дневнику (TFD-1.26). Статус появляется только по делу.
+  const [status, setStatus] = useState<'idle' | 'pending' | 'saved'>('idle');
   const [revision, setRevision] = useState(0);
   const pending = useRef<EntryEditorPatch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Через ref, а не напрямую: слушатели и cleanup ниже живут с пустыми зависимостями,
+  // иначе они видели бы `onSave` первого рендера (TFD-1.19).
+  const flushRef = useRef<() => void>(() => undefined);
 
   const flush = (): void => {
+    if (timer.current !== null) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
     const patch = pending.current;
     pending.current = {};
     if (Object.keys(patch).length === 0) return;
@@ -103,25 +112,51 @@ export function EntryEditor({ entry, onSave, onClose }: EntryEditorProps): React
     setStatus('saved');
   };
 
+  useEffect(() => {
+    flushRef.current = flush;
+  });
+
   const schedule = (patch: EntryEditorPatch): void => {
     pending.current = { ...pending.current, ...patch };
     setStatus('pending');
     if (timer.current !== null) clearTimeout(timer.current);
-    timer.current = setTimeout(flush, AUTOSAVE_DELAY);
+    timer.current = setTimeout(() => {
+      flushRef.current();
+    }, AUTOSAVE_DELAY);
   };
 
-  useEffect(
-    () => () => {
-      if (timer.current !== null) clearTimeout(timer.current);
-    },
-    [],
-  );
+  /**
+   * Незаписанный патч терять нельзя: «← К списку», переключение записи (размонтирование)
+   * и уход вкладки в фон/на закрытие обязаны дописать его до конца.
+   * Раньше таймер просто гасился, и последние 500 мс ввода исчезали (TFD-1.19).
+   */
+  useEffect(() => {
+    const flushNow = (): void => {
+      flushRef.current();
+    };
+    const onVisibilityChange = (): void => {
+      if (document.visibilityState === 'hidden') flushNow();
+    };
+
+    window.addEventListener('pagehide', flushNow);
+    document.addEventListener('visibilitychange', onVisibilityChange);
+
+    return () => {
+      window.removeEventListener('pagehide', flushNow);
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      flushNow();
+    };
+  }, []);
+
+  const close = (): void => {
+    flushRef.current();
+    onClose();
+  };
 
   const editor = useEditor({
     extensions: [
       StarterKit,
-      Placeholder.configure({ placeholder: 'Что вы чувствуете?' }),
-      CharacterCount,
+      Placeholder.configure({ placeholder: 'Опишите ситуацию и свои чувства' }),
     ],
     content: entry.doc,
     editorProps: { attributes: { class: 'prose', 'aria-label': 'Текст записи' } },
@@ -135,17 +170,21 @@ export function EntryEditor({ entry, onSave, onClose }: EntryEditorProps): React
   });
 
   const headingLevel = HEADING_LEVELS.find((level) => editor.isActive('heading', { level }));
-  const characters = editor.storage.characterCount.characters();
 
   return (
     <section className="editor" aria-label="Редактор записи" data-revision={revision}>
       <header className="editor__header">
-        <button type="button" className="link" onClick={onClose}>
+        <button type="button" className="link" onClick={close}>
           ← К списку
         </button>
-        <span className={`editor__status editor__status--${status}`} role="status">
-          {status === 'pending' ? 'Сохраняю…' : 'Сохранено'}
-        </span>
+        <div className="editor__header-right">
+          <button type="button" className="link editor__delete" onClick={onDelete}>
+            Удалить
+          </button>
+          <span className={`editor__status editor__status--${status}`} role="status">
+            {status === 'pending' ? 'Сохраняю…' : status === 'saved' ? 'Сохранено' : ''}
+          </span>
+        </div>
       </header>
 
       <input
@@ -225,9 +264,6 @@ export function EntryEditor({ entry, onSave, onClose }: EntryEditorProps): React
         >
           ↷
         </button>
-        <span className="toolbar__count" aria-label="Символов в записи">
-          {characters}
-        </span>
       </div>
       <EditorContent editor={editor} />
     </section>
