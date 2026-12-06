@@ -1,6 +1,8 @@
 import type { IDBPDatabase } from 'idb';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useDiary } from '@/app/store';
+import alphaFunctionLogo from '@/app/assets/alpha-function-logo.svg';
+import vkLogo from '@/app/assets/vk-logo.svg';
 import { EntryList } from '@/features/list/EntryList';
 import { MigrationScreen } from '@/features/migration/MigrationScreen';
 import { isForeignOrigin, readLegacyFromStorage } from '@/features/migration/legacy-source';
@@ -248,12 +250,34 @@ export function App(): ReactElement {
       </main>
 
       <footer className="app-footer">
-        <span>
-          {persisted === true
-            ? 'Браузер не вычистит данные без спроса'
-            : 'Данные могут исчезнуть при очистке кеша — сделайте бэкап'}
-        </span>
-        <span>{estimate?.usage == null ? '' : `Занято ${formatBytes(estimate.usage)}`}</span>
+        <div className="app-footer__row">
+          <p className="app-footer__status">
+            {persisted === true
+              ? 'Браузер не вычистит данные без спроса'
+              : 'Данные могут исчезнуть при очистке кеша — сделайте бэкап'}
+            {estimate?.usage == null ? '' : ` · Занято ${formatBytes(estimate.usage)}`}
+          </p>
+        </div>
+
+        {/* Legacy `.footerSecondRow`: #F6F6F6, ссылки 32×32 по краям. */}
+        <div className="app-footer__social">
+          <a
+            href="https://vk.com/thefeelingsdiary"
+            aria-label="VK"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img src={vkLogo} alt="VK" width={32} height={32} />
+          </a>
+          <a
+            href="https://alpha-function.ru/"
+            aria-label="Alpha Function"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img src={alphaFunctionLogo} alt="Alpha Function" width={32} height={32} />
+          </a>
+        </div>
       </footer>
     </div>
   );

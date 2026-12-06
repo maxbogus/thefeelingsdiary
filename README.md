@@ -65,9 +65,11 @@ make styles-check  # типографика старого сайта 1:1 + ло
 ```
 
 Дизайн повторяет исходный сайт: шкала Nunito/Roboto и каркас (шапка 56px,
-чёрный FAB, месячные подписи `rgba(70,70,70,.3)`, даты Roboto `#B8BCC2`) — в
-`src/app/styles/global.css`/`app.css`, контракт значений — `scripts/check-styles.mjs`
-(`docs/SPEC.md` §5.1). Шрифты локальные (`@fontsource`), сторонних запросов нет.
+чёрный FAB, месячные подписи `rgba(70,70,70,.3)`, даты Roboto `#B8BCC2`, футер с
+соц-ссылками VK и Alpha Function 32×32) — в `src/app/styles/global.css`/`app.css`,
+контракт значений — `scripts/check-styles.mjs` (`docs/SPEC.md` §5.1). Шрифты
+локальные (`@fontsource`), сторонних запросов нет; логотипы футера —
+`src/app/assets/` (происхождение в README рядом).
 
 Данные лежат в IndexedDB `tfd` (`entries`, `meta`). Старый дневник читается из
 `localStorage["entries"]` и **никогда не удаляется**; перенос — экран

@@ -123,6 +123,7 @@ interface LegacyEntry {
 | Дата | Roboto 400 12/24, `#B8BCC2` | `--type-date`, `--color-text-faint` |
 | Поле заголовка | Roboto 500 20/28, ls .15, placeholder .3 | `--type-field` |
 | Шапка / FAB / соц-иконки | 56px · 56px + иконка 24px · 32px | `--size-toolbar`, `--size-fab`, `--size-social` |
+| Футер (TFD-1.18) | две полосы: статус справа + соц-строка `#F6F6F6`, иконки 32×32 (VK, Alpha Function) | `.app-footer`, `--size-social` |
 
 Шрифты — только локальные `@fontsource/nunito` + `@fontsource/roboto` 5.3.0
 (OFL-1.1), подмножества cyrillic + latin, импорты в `src/main.tsx`. Контракт

@@ -62,4 +62,17 @@ describe('App', () => {
     expect(await screen.findByText('Без названия')).toBeVisible();
     expect(useDiary.getState().entries).toHaveLength(1);
   });
+
+  it('показывает футер старого сайта с внешними ссылками (TFD-1.18)', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Дневник чувств' });
+
+    const vk = screen.getByRole('link', { name: 'VK' });
+    expect(vk).toHaveAttribute('href', 'https://vk.com/thefeelingsdiary');
+    expect(vk.querySelector('img')).toHaveAttribute('alt', 'VK');
+
+    const alpha = screen.getByRole('link', { name: 'Alpha Function' });
+    expect(alpha).toHaveAttribute('href', 'https://alpha-function.ru/');
+    expect(alpha.querySelector('img')).toHaveAttribute('alt', 'Alpha Function');
+  });
 });
