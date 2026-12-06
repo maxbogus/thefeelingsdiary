@@ -1,0 +1,125 @@
+import { create } from 'zustand';
+import type { Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
+import type { EntriesRepo } from '@/storage/entries-repo';
+import { StorageQuotaError, withQuotaGuard } from '@/storage/quota';
+
+/**
+ * Состояние экрана (ADR-001: Zustand на 4 поля, без Redux).
+ *
+ * Все записи живут в памяти: при 2 000 записей поиск и группировка на клиенте
+ * дешевле курсоров IndexedDB (ADR-002). Репозиторий — единственный источник
+ * правды на диске, стор лишь отражает его состояние после каждой операции.
+ */
+
+export interface EntryPatch {
+  title?: string;
+  mood?: Mood | null;
+  doc?: TipTapDoc;
+}
+
+export interface DiaryState {
+  readonly repo: EntriesRepo | null;
+  readonly entries: readonly Entry[];
+  readonly loading: boolean;
+  readonly error: string | null;
+  readonly selectedId: string | null;
+
+  // Свойства-функции, а не методы: иначе strictTypeChecked ругается на
+  // unbound-method при передаче `store.init` в эффект.
+  readonly init: (repo: EntriesRepo) => Promise<void>;
+  readonly refresh: () => Promise<void>;
+  readonly select: (id: string | null) => void;
+  readonly createEntry: (mood: Mood | null) => Promise<string | null>;
+  readonly saveEntry: (id: string, patch: EntryPatch) => Promise<void>;
+  readonly removeEntry: (id: string) => Promise<void>;
+  readonly setError: (message: string | null) => void;
+}
+
+function describeError(error: unknown): string {
+  if (error instanceof StorageQuotaError) return error.message;
+  if (error instanceof Error) return error.message;
+  return 'Неизвестная ошибка хранилища';
+}
+
+export const useDiary = create<DiaryState>()((set, get) => ({
+  repo: null,
+  entries: [],
+  loading: false,
+  error: null,
+  selectedId: null,
+
+  async init(repo) {
+    set({ repo, loading: true, error: null });
+    try {
+      const entries = await repo.listAll();
+      set({ entries, loading: false });
+    } catch (error) {
+      set({ loading: false, error: describeError(error) });
+    }
+  },
+
+  async refresh() {
+    const { repo } = get();
+    if (repo === null) return;
+
+    try {
+      const entries = await repo.listAll();
+      set({ entries });
+    } catch (error) {
+      set({ error: describeError(error) });
+    }
+  },
+
+  select(id) {
+    set({ selectedId: id });
+  },
+
+  async createEntry(mood) {
+    const { repo } = get();
+    if (repo === null) return null;
+
+    try {
+      const entry = await withQuotaGuard(() => repo.create({ mood }));
+      set((state) => ({ entries: [entry, ...state.entries], selectedId: entry.id, error: null }));
+      return entry.id;
+    } catch (error) {
+      set({ error: describeError(error) });
+      return null;
+    }
+  },
+
+  async saveEntry(id, patch) {
+    const { repo } = get();
+    if (repo === null) return;
+
+    try {
+      const updated = await withQuotaGuard(() => repo.update(id, patch));
+      if (updated === undefined) return;
+      set((state) => ({
+        entries: state.entries.map((entry) => (entry.id === updated.id ? updated : entry)),
+        error: null,
+      }));
+    } catch (error) {
+      set({ error: describeError(error) });
+    }
+  },
+
+  async removeEntry(id) {
+    const { repo } = get();
+    if (repo === null) return;
+
+    try {
+      await withQuotaGuard(() => repo.remove(id));
+      set((state) => ({
+        entries: state.entries.filter((entry) => entry.id !== id),
+        selectedId: state.selectedId === id ? null : state.selectedId,
+      }));
+    } catch (error) {
+      set({ error: describeError(error) });
+    }
+  },
+
+  setError(message) {
+    set({ error: message });
+  },
+}));

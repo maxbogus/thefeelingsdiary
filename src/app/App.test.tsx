@@ -1,13 +1,48 @@
 import { render, screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App';
+import { useDiary } from '@/app/store';
+import { openTfdDatabase } from '@/storage/db';
+
+/** Чистим хранилище между тестами: имя БД у приложения фиксированное. */
+beforeEach(async () => {
+  useDiary.setState({ repo: null, entries: [], selectedId: null, error: null, loading: false });
+  globalThis.localStorage.clear();
+
+  const db = await openTfdDatabase();
+  await db.clear('entries');
+  await db.clear('meta');
+  db.close();
+});
 
 describe('App', () => {
-  it('renders the single-screen shell with the three phases', () => {
+  it('открывает пустой дневник и объясняет, что делать', async () => {
     render(<App />);
 
-    expect(screen.getByRole('heading', { level: 1, name: 'The Feelings Diary' })).toBeVisible();
-    expect(screen.getAllByRole('article')).toHaveLength(3);
-    expect(screen.getByText('Фаза 2 — ML на устройстве')).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Дневник чувств' })).toBeVisible();
+    expect(screen.getByText(/Записей пока нет/)).toBeVisible();
+    expect(screen.getByText(/Выберите запись слева/)).toBeVisible();
+  });
+
+  it('создаёт запись одним касанием по настроению (US-3)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Дневник чувств' });
+
+    await user.click(screen.getByRole('button', { name: 'Плохо' }));
+
+    expect(await screen.findByText('Без названия')).toBeVisible();
+    const { entries } = useDiary.getState();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.mood).toBe('terrible');
+    expect(entries[0]?.text).toBe('');
+  });
+
+  it('не запускает миграцию, когда старых записей нет', async () => {
+    render(<App />);
+
+    expect(await screen.findByRole('heading', { name: 'Дневник чувств' })).toBeVisible();
+    expect(screen.queryByText('Перенос старого дневника')).toBeNull();
   });
 });

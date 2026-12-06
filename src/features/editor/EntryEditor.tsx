@@ -1,0 +1,235 @@
+import { CharacterCount } from '@tiptap/extensions/character-count';
+import { Placeholder } from '@tiptap/extensions/placeholder';
+import { EditorContent, useEditor, type Editor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
+import type { Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
+import { MoodPicker } from '@/features/mood/MoodPicker';
+
+/**
+ * Редактор записи (TFD-1.5): паритет тулбара старого сайта
+ * (bold, italic, underline, code, H1–H6, blockquote, codeBlock, списки,
+ * undo/redo), inline-переименование заголовка и автосейв с debounce 500 мс.
+ *
+ * Компонент грузится ленивым чанком, чтобы первый экран остался в бюджете.
+ */
+
+const AUTOSAVE_DELAY = 500;
+const HEADING_LEVELS = [1, 2, 3, 4, 5, 6] as const;
+
+export interface EntryEditorPatch {
+  title?: string;
+  mood?: Mood | null;
+  doc?: TipTapDoc;
+}
+
+export interface EntryEditorProps {
+  readonly entry: Entry;
+  readonly onSave: (patch: EntryEditorPatch) => void;
+  readonly onClose: () => void;
+}
+
+interface ToolbarAction {
+  readonly label: string;
+  readonly title: string;
+  readonly run: (editor: Editor) => void;
+  readonly isActive: (editor: Editor) => boolean;
+}
+
+const ACTIONS: readonly ToolbarAction[] = [
+  {
+    label: 'B',
+    title: 'Жирный',
+    run: (editor) => editor.chain().focus().toggleBold().run(),
+    isActive: (editor) => editor.isActive('bold'),
+  },
+  {
+    label: 'I',
+    title: 'Курсив',
+    run: (editor) => editor.chain().focus().toggleItalic().run(),
+    isActive: (editor) => editor.isActive('italic'),
+  },
+  {
+    label: 'U',
+    title: 'Подчёркнутый',
+    run: (editor) => editor.chain().focus().toggleUnderline().run(),
+    isActive: (editor) => editor.isActive('underline'),
+  },
+  {
+    label: '</>',
+    title: 'Код в строке',
+    run: (editor) => editor.chain().focus().toggleCode().run(),
+    isActive: (editor) => editor.isActive('code'),
+  },
+  {
+    label: '❝',
+    title: 'Цитата',
+    run: (editor) => editor.chain().focus().toggleBlockquote().run(),
+    isActive: (editor) => editor.isActive('blockquote'),
+  },
+  {
+    label: '{ }',
+    title: 'Блок кода',
+    run: (editor) => editor.chain().focus().toggleCodeBlock().run(),
+    isActive: (editor) => editor.isActive('codeBlock'),
+  },
+  {
+    label: '•',
+    title: 'Маркированный список',
+    run: (editor) => editor.chain().focus().toggleBulletList().run(),
+    isActive: (editor) => editor.isActive('bulletList'),
+  },
+  {
+    label: '1.',
+    title: 'Нумерованный список',
+    run: (editor) => editor.chain().focus().toggleOrderedList().run(),
+    isActive: (editor) => editor.isActive('orderedList'),
+  },
+];
+
+export function EntryEditor({ entry, onSave, onClose }: EntryEditorProps): ReactElement {
+  const [title, setTitle] = useState(entry.title);
+  const [mood, setMood] = useState<Mood | null>(entry.mood);
+  const [status, setStatus] = useState<'saved' | 'pending'>('saved');
+  const [revision, setRevision] = useState(0);
+  const pending = useRef<EntryEditorPatch>({});
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const flush = (): void => {
+    const patch = pending.current;
+    pending.current = {};
+    if (Object.keys(patch).length === 0) return;
+    onSave(patch);
+    setStatus('saved');
+  };
+
+  const schedule = (patch: EntryEditorPatch): void => {
+    pending.current = { ...pending.current, ...patch };
+    setStatus('pending');
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = setTimeout(flush, AUTOSAVE_DELAY);
+  };
+
+  useEffect(
+    () => () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+    },
+    [],
+  );
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      Placeholder.configure({ placeholder: 'Что вы чувствуете?' }),
+      CharacterCount,
+    ],
+    content: entry.doc,
+    editorProps: { attributes: { class: 'prose', 'aria-label': 'Текст записи' } },
+    onUpdate: ({ editor: current }) => {
+      // getJSON() отдаёт JSONContent (type?: string), а модель требует type: 'doc'.
+      schedule({ doc: current.getJSON() as TipTapDoc });
+    },
+    onSelectionUpdate: () => {
+      setRevision((value) => value + 1);
+    },
+  });
+
+  const headingLevel = HEADING_LEVELS.find((level) => editor.isActive('heading', { level }));
+  const characters = editor.storage.characterCount.characters();
+
+  return (
+    <section className="editor" aria-label="Редактор записи" data-revision={revision}>
+      <header className="editor__header">
+        <button type="button" className="link" onClick={onClose}>
+          ← К списку
+        </button>
+        <span className={`editor__status editor__status--${status}`} role="status">
+          {status === 'pending' ? 'Сохраняю…' : 'Сохранено'}
+        </span>
+      </header>
+
+      <input
+        className="editor__title"
+        value={title}
+        placeholder="Заголовок"
+        aria-label="Заголовок записи"
+        onChange={(event) => {
+          setTitle(event.target.value);
+          schedule({ title: event.target.value });
+        }}
+      />
+
+      <MoodPicker
+        value={mood}
+        onChange={(next) => {
+          setMood(next);
+          schedule({ mood: next });
+        }}
+      />
+
+      <div className="toolbar" role="toolbar" aria-label="Форматирование">
+        {ACTIONS.map((action) => (
+          <button
+            key={action.title}
+            type="button"
+            className="toolbar__button"
+            title={action.title}
+            aria-label={action.title}
+            aria-pressed={action.isActive(editor)}
+            onClick={() => {
+              action.run(editor);
+            }}
+          >
+            {action.label}
+          </button>
+        ))}
+        <select
+          className="toolbar__select"
+          aria-label="Уровень заголовка"
+          value={headingLevel ?? 0}
+          onChange={(event) => {
+            const level = Number(event.target.value);
+            if (level === 0) editor.chain().focus().setParagraph().run();
+            else
+              editor
+                .chain()
+                .focus()
+                .toggleHeading({ level: level as 1 | 2 | 3 | 4 | 5 | 6 })
+                .run();
+          }}
+        >
+          <option value={0}>Абзац</option>
+          {HEADING_LEVELS.map((level) => (
+            <option key={level} value={level}>{`H${String(level)}`}</option>
+          ))}
+        </select>
+        <button
+          type="button"
+          className="toolbar__button"
+          title="Отменить"
+          aria-label="Отменить"
+          onClick={() => {
+            editor.chain().focus().undo().run();
+          }}
+        >
+          ↶
+        </button>
+        <button
+          type="button"
+          className="toolbar__button"
+          title="Повторить"
+          aria-label="Повторить"
+          onClick={() => {
+            editor.chain().focus().redo().run();
+          }}
+        >
+          ↷
+        </button>
+        <span className="toolbar__count" aria-label="Символов в записи">
+          {characters}
+        </span>
+      </div>
+      <EditorContent editor={editor} />
+    </section>
+  );
+}

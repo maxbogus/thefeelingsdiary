@@ -1,46 +1,241 @@
-import type { ReactElement } from 'react';
+import type { IDBPDatabase } from 'idb';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { useDiary } from '@/app/store';
+import { EntryList } from '@/features/list/EntryList';
+import { MigrationScreen } from '@/features/migration/MigrationScreen';
+import { isForeignOrigin, readLegacyFromStorage } from '@/features/migration/legacy-source';
+import type { LegacyReadResult } from '@/features/migration/legacy-source';
+import {
+  applyMigration,
+  backupLegacyRaw,
+  buildMigrationPlan,
+  existingLegacyKeys,
+  rollbackMigration,
+  type MigrationPlan,
+} from '@/features/migration/migrate';
+import { openTfdDatabase, type TfdDatabase } from '@/storage/db';
+import { createEntriesRepo, type EntriesRepo } from '@/storage/entries-repo';
+import {
+  describeStorage,
+  formatBytes,
+  requestPersistence,
+  type QuotaEstimate,
+} from '@/storage/quota';
 import './styles/app.css';
 
-interface PhaseCard {
-  readonly id: string;
-  readonly title: string;
-  readonly detail: string;
-}
-
-const PHASES: readonly PhaseCard[] = [
-  { id: 'phase-1', title: 'Фаза 1 — MVP', detail: 'редактор, IndexedDB, миграция, офлайн' },
-  { id: 'phase-2', title: 'Фаза 2 — ML на устройстве', detail: 'настроение, семантика, тренды' },
-  { id: 'phase-3', title: 'Фаза 3 — доверие', detail: 'шифрование, эмоции, импорт' },
-];
-
 /**
- * Одноэкранный shell: роутера нет намеренно — приложение одностраничное,
- * а любая навигация живёт в состоянии. Содержимое появится в TFD-1.5/1.6.
+ * Одноэкранное приложение (роутера нет намеренно).
+ *
+ * Порядок загрузки важен: сначала открываем IndexedDB и читаем записи, затем
+ * проверяем `localStorage["entries"]`. Если там есть неперенесённые записи —
+ * показываем экран миграции, а не пустой дневник (ADR-004, «Решение 2»).
  */
+
+const EntryEditor = lazy(async () => {
+  const module = await import('@/features/editor/EntryEditor');
+  return { default: module.EntryEditor };
+});
+
+type Stage = 'booting' | 'migration' | 'diary' | 'error';
+
 export function App(): ReactElement {
+  const entries = useDiary((state) => state.entries);
+  const selectedId = useDiary((state) => state.selectedId);
+  const error = useDiary((state) => state.error);
+  const init = useDiary((state) => state.init);
+  const select = useDiary((state) => state.select);
+  const createEntry = useDiary((state) => state.createEntry);
+  const saveEntry = useDiary((state) => state.saveEntry);
+  const removeEntry = useDiary((state) => state.removeEntry);
+
+  const [stage, setStage] = useState<Stage>('booting');
+  const [legacy, setLegacy] = useState<LegacyReadResult | null>(null);
+  const [bootMessage, setBootMessage] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [estimate, setEstimate] = useState<QuotaEstimate | null>(null);
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  const dbRef = useRef<IDBPDatabase<TfdDatabase> | null>(null);
+  const repoRef = useRef<EntriesRepo | null>(null);
+  const cancellationRef = useRef<boolean>(false);
+
+  useEffect(() => {
+    cancellationRef.current = false;
+    // Читаем флаг через функцию: прямое сравнение `ref.current` TS сужает до
+    // литерала `false` и объявляет проверку бессмысленной.
+    const isCancelled = (): boolean => cancellationRef.current;
+
+    void (async () => {
+      try {
+        const db = await openTfdDatabase();
+        const repo = createEntriesRepo(db);
+        dbRef.current = db;
+        repoRef.current = repo;
+        await init(repo);
+        if (isCancelled()) return;
+
+        const [persistedResult, storage] = await Promise.all([
+          requestPersistence(),
+          describeStorage(),
+        ]);
+        if (isCancelled()) return;
+        setPersisted(persistedResult);
+        setEstimate(storage);
+
+        const read = readLegacyFromStorage();
+        setLegacy(read);
+
+        if (read.status === 'ok') {
+          const keys = existingLegacyKeys(await repo.listAll());
+          if (buildMigrationPlan(read.entries, keys).report.ready > 0) {
+            setStage('migration');
+            return;
+          }
+        }
+
+        setStage('diary');
+      } catch (failure) {
+        if (isCancelled()) return;
+        setBootMessage(
+          failure instanceof Error ? failure.message : 'Не удалось открыть хранилище браузера',
+        );
+        setStage('error');
+      }
+    })();
+
+    return () => {
+      cancellationRef.current = true;
+    };
+  }, [init]);
+
+  const existingKeys = useMemo(() => existingLegacyKeys(entries), [entries]);
+
+  const handleApply = async (plan: MigrationPlan): Promise<void> => {
+    const db = dbRef.current;
+    const repo = repoRef.current;
+    if (db === null || repo === null) return;
+
+    if (legacy?.raw !== null && legacy?.raw !== undefined) {
+      await backupLegacyRaw(db, legacy.raw);
+    }
+    const applied = await applyMigration(db, repo, plan);
+    await useDiary.getState().refresh();
+    setNotice(`Перенесено записей: ${String(applied.migrated)}. Старые данные не тронуты.`);
+    setStage('diary');
+  };
+
+  const handleRollback = async (): Promise<void> => {
+    const db = dbRef.current;
+    const repo = repoRef.current;
+    if (db === null || repo === null) return;
+
+    await rollbackMigration(db, repo);
+    await useDiary.getState().refresh();
+  };
+
+  if (stage === 'booting') {
+    return (
+      <main className="boot" aria-busy="true">
+        <p>Открываю дневник…</p>
+      </main>
+    );
+  }
+
+  if (stage === 'error') {
+    return (
+      <main className="boot boot--error" role="alert">
+        <h1>Не удалось открыть хранилище</h1>
+        <p>{bootMessage ?? 'Неизвестная ошибка'}</p>
+        <p>
+          Приложение не будет писать в браузер, пока проблема не решена: так записи не потеряются
+          молча.
+        </p>
+      </main>
+    );
+  }
+
+  if (stage === 'migration') {
+    return (
+      <MigrationScreen
+        existingKeys={existingKeys}
+        initial={legacy}
+        foreignOrigin={isForeignOrigin()}
+        onApply={handleApply}
+        onRollback={handleRollback}
+        onClose={() => {
+          setStage('diary');
+        }}
+      />
+    );
+  }
+
+  const selected = entries.find((entry) => entry.id === selectedId) ?? null;
+
   return (
     <main className="shell">
-      <header className="shell__header">
-        <h1 className="shell__title">The Feelings Diary</h1>
-        <p className="shell__subtitle">
-          Локальный дневник чувств: записи и анализ остаются в браузере
-        </p>
+      <header className="shell__top">
+        <span className="shell__brand">The Feelings Diary</span>
+        <button
+          type="button"
+          className="link"
+          onClick={() => {
+            setStage('migration');
+          }}
+        >
+          Импорт старого дневника
+        </button>
       </header>
 
-      <section className="shell__phases" aria-label="Фазы проекта">
-        {PHASES.map((phase) => (
-          <article key={phase.id} className="phase">
-            <h2 className="phase__title">{phase.title}</h2>
-            <p className="phase__detail">{phase.detail}</p>
-          </article>
-        ))}
-      </section>
+      {notice !== null ? (
+        <p className="banner banner--ok" role="status">
+          {notice}
+        </p>
+      ) : null}
+      {error !== null ? (
+        <p className="banner banner--error" role="alert">
+          {error}
+        </p>
+      ) : null}
+
+      <div className="shell__body">
+        <EntryList
+          entries={entries}
+          selectedId={selectedId}
+          onSelect={select}
+          onCreate={(mood) => {
+            void createEntry(mood);
+          }}
+          onDelete={(id) => {
+            void removeEntry(id);
+          }}
+        />
+
+        <div className="shell__editor">
+          {selected === null ? (
+            <p className="empty">Выберите запись слева или создайте новую.</p>
+          ) : (
+            <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
+              <EntryEditor
+                key={selected.id}
+                entry={selected}
+                onSave={(patch) => {
+                  void saveEntry(selected.id, patch);
+                }}
+                onClose={() => {
+                  select(null);
+                }}
+              />
+            </Suspense>
+          )}
+        </div>
+      </div>
 
       <footer className="shell__footer">
-        <p>
-          Каркас собран в TFD-1.1. Требования — <code>docs/SPEC.md</code>, решения —{' '}
-          <code>docs/ADR-001-stack.md</code>.
-        </p>
+        <span>
+          {persisted === true
+            ? 'Браузер не вычистит данные без спроса'
+            : 'Данные могут исчезнуть при очистке кеша — сделайте бэкап'}
+        </span>
+        <span>{estimate?.usage == null ? '' : `Занято ${formatBytes(estimate.usage)}`}</span>
       </footer>
     </main>
   );
