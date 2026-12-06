@@ -1,0 +1,36 @@
+# dependencies
+node_modules/
+.pnp.*
+.yarn/*
+!.yarn/patches
+!.yarn/releases
+!.yarn/plugins
+!.yarn/versions
+
+# build / tooling output
+dist/
+build/
+coverage/
+.vite/
+playwright-report/
+test-results/
+storybook-static/
+*.tsbuildinfo
+
+# env & secrets
+.env
+.env.*
+!.env.example
+*.local
+
+# model weights are served as static assets, never committed
+models/
+*.onnx
+*.safetensors
+*.bin
+
+# editors & OS
+.DS_Store
+.idea/
+.vscode/
+*.log
