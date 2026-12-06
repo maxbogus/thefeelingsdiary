@@ -124,6 +124,21 @@ describe('EntryList', () => {
     expect(screen.getByText('Пустая запись')).toBeVisible();
     expect(screen.getByLabelText('Настроение не выбрано')).toBeVisible();
   });
+
+  it('подсвечивает выбранную запись фоном, а не рамкой (TFD-1.17)', () => {
+    render(
+      <EntryList
+        entries={[makeEntry('выбранная')]}
+        selectedId="выбранная"
+        onSelect={noop}
+        onCreate={noop}
+        onDelete={noop}
+      />,
+    );
+
+    const row = screen.getByRole('button', { name: 'Открыть запись выбранная' }).closest('li');
+    expect(row).toHaveClass('entry--active');
+  });
 });
 
 describe('preview / formatDate', () => {

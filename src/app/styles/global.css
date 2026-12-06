@@ -1,12 +1,55 @@
 /*
- * Токены дизайна. Цвета настроений совпадают с исходным сайтом:
- * green #A3D84D, yellow #E9C056, red #F66C63.
+ * Токены дизайна — перенос типографики исходного сайта (TFD-1.17).
+ *
+ * Значения шкалы и цветов сняты с инлайн-стилей `thefeelingsdiary.ru`
+ * (`<style data-meta="Themed">` и компонентные JSS-блоки) и зафиксированы
+ * гейтом `scripts/check-styles.mjs`: правка числа без правки гейта валит
+ * `make check`. Шрифты локальные (`@fontsource`, импорты в `src/main.tsx`) —
+ * ни одного запроса к стороннему origin (SPEC §6).
  */
 :root {
+  --font-body: 'Nunito', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+  --font-date: 'Roboto', 'Segoe UI', system-ui, -apple-system, Arial, sans-serif;
+  --font-mono: source-code-pro, Menlo, Monaco, Consolas, 'Courier New', monospace;
+
+  /* Шкала документа: legacy `body, p, h1…h6, sub, button`. */
+  --type-body: 400 16px/24px var(--font-body);
+  --type-p: 400 14px/24px var(--font-body);
+  --type-h1: 300 96px/112px var(--font-body);
+  --type-h2: 300 60px/72px var(--font-body);
+  --type-h3: 400 48px/56px var(--font-body);
+  --type-h4: 400 34px/36px var(--font-body);
+  --type-h5: 400 24px/24px var(--font-body);
+  --type-h6: 500 20px/24px var(--font-body);
+  --type-sub: 400 16px/24px var(--font-body);
+  --type-button: 500 14px/16px var(--font-body);
+
+  /* Служебная шкала: тулбар, месяцы, карточка, даты, поле заголовка. */
+  --type-brand: 800 20px/24px var(--font-body);
+  --type-month: 800 20px/24px var(--font-body);
+  --type-entry-title: 700 14px/24px var(--font-body);
+  --type-entry-text: 400 13.2px/19.2px var(--font-body);
+  --type-date: 400 12px/24px var(--font-date);
+  --type-field: 500 20px/28px var(--font-date);
+  --tracking-ui: 0.15px;
+
+  /* Каркас: `.toolbarContainer`/`.container margin-top`, `.addBackground`, `.footerSecondRow img`. */
+  --size-toolbar: 56px;
+  --size-fab: 56px;
+  --size-fab-icon: 24px;
+  --size-social: 32px;
+  --shadow-fab: 0 0 2px 2px #000000;
+  --shadow-modal: 0 4px 16px rgba(0, 0, 0, 0.2), 0 2px 4px rgba(0, 0, 0, 0.1);
+
+  /* Цвета исходного сайта, включая настроения. */
   --color-bg: #ffffff;
   --color-surface: #f6f6f6;
+  --color-hover: #f6f6f6;
   --color-text: #212121;
   --color-text-muted: #717885;
+  --color-text-faint: #b8bcc2;
+  --color-disabled: #9fa5b0;
+  --color-month: rgba(70, 70, 70, 0.3);
   --color-border: rgba(33, 33, 33, 0.08);
   --color-good: #a3d84d;
   --color-normal: #e9c056;
@@ -18,8 +61,6 @@
   --space-3: 16px;
   --space-4: 24px;
   --space-5: 32px;
-
-  --font-body: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
 
   color-scheme: light;
 }
@@ -36,16 +77,55 @@ body,
 
 body {
   margin: 0;
-  font-family: var(--font-body);
-  font-size: 16px;
-  line-height: 1.5;
+  font: var(--type-body);
   color: var(--color-text);
   background: var(--color-bg);
   -webkit-font-smoothing: antialiased;
 }
 
+p {
+  font: var(--type-p);
+}
+
+h1 {
+  font: var(--type-h1);
+}
+
+h2 {
+  font: var(--type-h2);
+}
+
+h3 {
+  font: var(--type-h3);
+}
+
+h4 {
+  font: var(--type-h4);
+}
+
+h5 {
+  font: var(--type-h5);
+}
+
+h6 {
+  font: var(--type-h6);
+}
+
+sub {
+  font: var(--type-sub);
+}
+
+button {
+  font: var(--type-button);
+}
+
+/* Legacy: все иконки — кликабельные (svg { cursor: pointer }). */
+svg {
+  cursor: pointer;
+}
+
 code {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.9em;
   padding: 0 4px;
   border-radius: 4px;

@@ -21,11 +21,13 @@ src/
   ml/             # worker.ts, client.ts, packs.ts (фаза 2)
   ui/             # примитивы, токены (пока в app/styles/global.css)
 docs/             # SPEC, ADR-001..004, MODELS, MIGRATION, HANDOFF
-scripts/          # check-assets.mjs (бюджет WASM), check-bundle.mjs (150 КиБ)
+scripts/          # check-assets.mjs (WASM), check-bundle.mjs (150 КиБ), check-styles.mjs (типографика)
 ```
 
 Ключевые файлы: `docs/SPEC.md` (требования), `docs/ADR-004-origin-and-legacy-data.md`
 (origin, миграция, валидация), `docs/MIGRATION.md` (runbook выкатки и откатa).
+Дизайн-токены — `src/app/styles/global.css` (шкала и цвета исходного сайта,
+TFD-1.17), стили экранов — `src/app/styles/app.css`.
 
 ## Команды
 
@@ -36,9 +38,10 @@ make install        # yarn install (Node 24 из .nvmrc)
 make dev            # http://localhost:5173
 make build          # tsc --noEmit + vite build → dist/
 make preview        # предпросмотр собранного бандла
-make check          # lint + типы + тесты + build + assets-check + bundle-check
+make check          # lint + типы + тесты + build + assets-check + bundle-check + styles-check
 make ci-critical    # быстрый гейт для pre-push (< 30 с)
 make bundle-check   # первый экран ≤ 150 КиБ gzip (SPEC §6)
+make styles-check   # контракт типографики/каркаса старого сайта и локальные шрифты
 make assets-check   # манифест моделей и бюджет WASM (ADR-003)
 make secrets-scan   # gitleaks по индексированным изменениям
 ```
@@ -65,3 +68,8 @@ make secrets-scan   # gitleaks по индексированным измене�
 9. **`content` в legacy — строка JSON, `created` — `Date.toString()`,
    `color` — `red|green|yellow`.** Не «улучшать» формат при чтении: конвертер
    обязан сохранить plaintext побайтово.
+10. **Типографика — 1:1 со старым сайтом.** Числа шкалы (h1 96/112 300, p 14/24
+    400, месяц 20/24 800 rgba(70,70,70,.3), дата 12/24 Roboto 400 #B8BCC2 …)
+    живут в `global.css` и зафиксированы `scripts/check-styles.mjs`. Меняете
+    значение — меняете гейт и `docs/SPEC.md` §5, иначе `make check` падает.
+    Шрифты — `@fontsource` 5.3.0 (5.3.1 в карантине `npmMinimalAgeGate: 1440`).

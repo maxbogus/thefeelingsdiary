@@ -27,7 +27,7 @@
 | Хранилище | `idb` поверх IndexedDB (сторы, индексы, `schemaVersion`) | 8.0.4 (ISC) |
 | Валидация | `zod` (доменные схемы + `z.infer` + `safeParse` на границах) | 4.6.7 (MIT) |
 | Стили | CSS Modules + CSS-переменные | — |
-| Шрифты | `@fontsource/nunito`, `@fontsource/roboto` | 5.3.1 (OFL-1.1) |
+| Шрифты | `@fontsource/nunito`, `@fontsource/roboto` | 5.3.0 (OFL-1.1); 5.3.1 в карантине `npmMinimalAgeGate: 1440` |
 | PWA | `vite-plugin-pwa` (Workbox) | 2.0.0 (MIT) |
 | ML | `@huggingface/transformers` + ONNX Runtime Web | 4.3.2 (Apache-2.0) / 1.31.1 (MIT) |
 | Тесты | Vitest, Testing Library, Playwright | 5.1.2 / 16.x / 1.65.2 |
@@ -68,6 +68,23 @@
   контентных сайтов, а здесь SPA с boot-гейтом IndexedDB. Экономия рантайма
   ~30 КБ gzip при бюджете 69/150 КБ не покупает ни одной фичи, а переписывание
   каркаса стоит 6–9 ч и добавляет риск в редактор (`TFD-1.5`).
+
+## Поправки (2026-12-07, TFD-1.17 — типографика старого сайта)
+
+- **Стили: обычные CSS-файлы с переменными, а не CSS Modules.** Изначально в
+  таблице стояли «CSS Modules + CSS-переменные», но код с первой итерации живёт
+  в `src/app/styles/global.css` (токены) и `app.css` (классы в BEM-подобном
+  виде). Вводить Modules ради паритета с записью в ADR — лишний слой; фиксируем
+  фактическое решение.
+- **Шрифты `5.3.1` → `5.3.0`.** Версия 5.3.1 опубликована 2026-12-06T13:11Z,
+  а проектный `npmMinimalAgeGate: 1440` (24 ч) держит её в карантине (Yarn:
+  «All versions satisfying "5.3.1" are quarantined»). Ставим зрелый 5.3.0
+  (июль 2026), подмножества `cyrillic` + `latin`, только используемые веса.
+  Обновление до 5.3.1 — после выхода из карантина, отдельным коммитом.
+- **Шкала исходного сайта стала контрактом.** `scripts/check-styles.mjs`
+  (цель `make styles-check`, входит в `check` и `ci-critical`) сверяет токены
+  `global.css` с legacy-значениями и запрещает `url(http…)` в CSS. Любая
+  правка числа — вместе с гейтом и `docs/SPEC.md` §5.1.
 
 ## Риски
 

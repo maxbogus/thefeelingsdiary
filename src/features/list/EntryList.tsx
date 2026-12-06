@@ -43,15 +43,6 @@ export function EntryList({
     <section className="list" aria-label="Записи">
       <header className="list__header">
         <h1 className="list__title">Дневник чувств</h1>
-        <button
-          type="button"
-          className="button"
-          onClick={() => {
-            onCreate(null);
-          }}
-        >
-          Новая запись
-        </button>
       </header>
 
       <div className="quick">

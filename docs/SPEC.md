@@ -103,16 +103,39 @@ interface LegacyEntry {
 записи, inline-переименование заголовка, пикер настроения (3 состояния),
 поиск, тулбар редактора, экспорт в PDF, PWA-манифест, светлая тема.
 
-Осознанно меняем: Draft.js → TipTap; JSS → CSS Modules; `localStorage` →
-IndexedDB; jsPDF+html2canvas (~1 МБ) → печать через `@media print`;
-Яндекс.Метрика/Webvisor → удалены.
+Осознанно меняем: Draft.js → TipTap; JSS → CSS-переменные (файлы
+`src/app/styles/`); `localStorage` → IndexedDB; jsPDF+html2canvas (~1 МБ) →
+печать через `@media print`; Яндекс.Метрика/Webvisor → удалены.
+
+### 5.1 Типографика и каркас (TFD-1.17)
+
+Типографика и «скелет» экрана переносятся 1:1 из инлайн-стилей исходного сайта
+(`<style data-meta="Themed">` + компонентные JSS):
+
+| Элемент | Значение legacy | Где |
+|---|---|---|
+| `body` / `p` | Nunito 400 16/24 · 14/24 | `global.css` `--type-body` / `--type-p` |
+| `h1…h6` | 96/112 300 · 60/72 300 · 48/56 400 · 34/36 400 · 24/24 400 · 20/24 500 | `--type-h1…h6` |
+| `sub` / `button` | 16/24 400 · 14/16 500 | `--type-sub` / `--type-button` |
+| Бренд, месяц | Nunito 800 20/24, `rgba(70,70,70,.3)`, tracking .15px | `--type-brand`, `--type-month`, `--color-month` |
+| Заголовок записи | Nunito 700 14px, margin-top 12 | `--type-entry-title` |
+| Текст записи | Nunito 400 13.2/19.2, `#717885` | `--type-entry-text` |
+| Дата | Roboto 400 12/24, `#B8BCC2` | `--type-date`, `--color-text-faint` |
+| Поле заголовка | Roboto 500 20/28, ls .15, placeholder .3 | `--type-field` |
+| Шапка / FAB / соц-иконки | 56px · 56px + иконка 24px · 32px | `--size-toolbar`, `--size-fab`, `--size-social` |
+
+Шрифты — только локальные `@fontsource/nunito` + `@fontsource/roboto` 5.3.0
+(OFL-1.1), подмножества cyrillic + latin, импорты в `src/main.tsx`. Контракт
+значений проверяет `make styles-check` (`scripts/check-styles.mjs`), он же
+запрещает `url(http…)` в CSS и требует `.woff2` в `dist`.
 
 ## 6. Нефункциональные требования
 
 | Свойство | Требование | Как проверяем |
 |---|---|---|
 | Приватность | 0 запросов к сторонним origin | Playwright перехватывает все запросы, тест падает при чужом origin |
-| Приватность | нет Webvisor/аналитики, шрифты локальные | grep по бандлу + тест |
+| Приватность | нет Webvisor/аналитики, шрифты локальные | `make styles-check`: нет `url(http…)`, woff2 только из `dist/assets` |
+| Приватность | шрифты: cyrillic+latin, только нужные веса (14 файлов, ~188 КиБ в сборке) | `make styles-check` печатает count/КиБ, браузер грузит лишь совпавшие `unicode-range` |
 | Офлайн | старт и создание записи без сети | e2e с `context.setOffline(true)` |
 | Производительность | первый экран < 150 КБ gzip JS | `vite build` + budget-check |
 | Производительность | поиск по 2 000 записям p95 < 20 мс | бенч в 1.15 |

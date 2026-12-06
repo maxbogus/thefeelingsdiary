@@ -59,9 +59,15 @@ make install       # зависимости
 make dev           # http://localhost:5173
 make build         # tsc --noEmit + vite build → dist/
 make preview       # предпросмотр прод-сборки
-make check         # lint + типы + тесты + build + бюджеты (bundle/assets)
+make check         # lint + типы + тесты + build + бюджеты (bundle/assets/styles)
 make bundle-check  # первый экран ≤ 150 КиБ gzip
+make styles-check  # типографика старого сайта 1:1 + локальные шрифты, 0 cross-origin
 ```
+
+Дизайн повторяет исходный сайт: шкала Nunito/Roboto и каркас (шапка 56px,
+чёрный FAB, месячные подписи `rgba(70,70,70,.3)`, даты Roboto `#B8BCC2`) — в
+`src/app/styles/global.css`/`app.css`, контракт значений — `scripts/check-styles.mjs`
+(`docs/SPEC.md` §5.1). Шрифты локальные (`@fontsource`), сторонних запросов нет.
 
 Данные лежат в IndexedDB `tfd` (`entries`, `meta`). Старый дневник читается из
 `localStorage["entries"]` и **никогда не удаляется**; перенос — экран

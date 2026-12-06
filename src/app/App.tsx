@@ -171,12 +171,13 @@ export function App(): ReactElement {
   const selected = entries.find((entry) => entry.id === selectedId) ?? null;
 
   return (
-    <main className="shell">
-      <header className="shell__top">
-        <span className="shell__brand">The Feelings Diary</span>
+    <div className="app">
+      {/* Шапка старого сайта: 56px, #F6F6F6, «Feelings diary» 20/24 Nunito 800. */}
+      <header className="app-bar">
+        <p className="app-bar__brand">Feelings diary</p>
         <button
           type="button"
-          className="link"
+          className="link app-bar__action"
           onClick={() => {
             setStage('migration');
           }}
@@ -185,51 +186,68 @@ export function App(): ReactElement {
         </button>
       </header>
 
-      {notice !== null ? (
-        <p className="banner banner--ok" role="status">
-          {notice}
-        </p>
-      ) : null}
-      {error !== null ? (
-        <p className="banner banner--error" role="alert">
-          {error}
-        </p>
-      ) : null}
+      <main className="shell">
+        {notice !== null ? (
+          <p className="banner banner--ok" role="status">
+            {notice}
+          </p>
+        ) : null}
+        {error !== null ? (
+          <p className="banner banner--error" role="alert">
+            {error}
+          </p>
+        ) : null}
 
-      <div className="shell__body">
-        <EntryList
-          entries={entries}
-          selectedId={selectedId}
-          onSelect={select}
-          onCreate={(mood) => {
-            void createEntry(mood);
-          }}
-          onDelete={(id) => {
-            void removeEntry(id);
-          }}
-        />
+        <div className="shell__body">
+          <EntryList
+            entries={entries}
+            selectedId={selectedId}
+            onSelect={select}
+            onCreate={(mood) => {
+              void createEntry(mood);
+            }}
+            onDelete={(id) => {
+              void removeEntry(id);
+            }}
+          />
 
-        <div className="shell__editor">
-          {selected === null ? (
-            <p className="empty">Выберите запись слева или создайте новую.</p>
-          ) : (
-            <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
-              <EntryEditor
-                key={selected.id}
-                entry={selected}
-                onSave={(patch) => {
-                  void saveEntry(selected.id, patch);
-                }}
-                onClose={() => {
-                  select(null);
-                }}
-              />
-            </Suspense>
-          )}
+          <div className="shell__editor">
+            {selected === null ? (
+              <p className="empty">Выберите запись слева или создайте новую.</p>
+            ) : (
+              <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
+                <EntryEditor
+                  key={selected.id}
+                  entry={selected}
+                  onSave={(patch) => {
+                    void saveEntry(selected.id, patch);
+                  }}
+                  onClose={() => {
+                    select(null);
+                  }}
+                />
+              </Suspense>
+            )}
+          </div>
         </div>
-      </div>
 
-      <footer className="shell__footer">
+        {/* Floating add: 56px чёрный круг, иконка 24px (legacy `.addBackground`). */}
+        <button
+          type="button"
+          className="fab"
+          aria-label="Новая запись"
+          title="Новая запись"
+          onClick={() => {
+            void createEntry(null);
+          }}
+        >
+          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" fill="currentColor" />
+          </svg>
+        </button>
+      </main>
+
+      <footer className="app-footer">
         <span>
           {persisted === true
             ? 'Браузер не вычистит данные без спроса'
@@ -237,6 +255,6 @@ export function App(): ReactElement {
         </span>
         <span>{estimate?.usage == null ? '' : `Занято ${formatBytes(estimate.usage)}`}</span>
       </footer>
-    </main>
+    </div>
   );
 }

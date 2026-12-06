@@ -45,4 +45,21 @@ describe('App', () => {
     expect(await screen.findByRole('heading', { name: 'Дневник чувств' })).toBeVisible();
     expect(screen.queryByText('Перенос старого дневника')).toBeNull();
   });
+
+  it('показывает бренд старого сайта и создаёт запись кнопкой «Новая запись» (TFD-1.17)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Дневник чувств' });
+
+    // Шапка повторяет исходный сайт: «Feelings diary» в тулбаре.
+    expect(screen.getByText('Feelings diary')).toBeVisible();
+
+    // Создание записи доступно одной кнопкой (FAB), без текстового дубля в шапке списка.
+    const createButtons = screen.getAllByRole('button', { name: 'Новая запись' });
+    expect(createButtons).toHaveLength(1);
+    await user.click(createButtons[0]!);
+
+    expect(await screen.findByText('Без названия')).toBeVisible();
+    expect(useDiary.getState().entries).toHaveLength(1);
+  });
 });

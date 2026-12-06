@@ -337,6 +337,20 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@fontsource/nunito@npm:5.3.0":
+  version: 5.3.0
+  resolution: "@fontsource/nunito@npm:5.3.0"
+  checksum: 10c0/c5939a0aa169fdd58af4e678268b2e3610e3e376604e9f5de5f4775d9daca34fa120727fd28175e7a2858f2f4e864292129b5229474b0bcab915a08918b3cf1d
+  languageName: node
+  linkType: hard
+
+"@fontsource/roboto@npm:5.3.0":
+  version: 5.3.0
+  resolution: "@fontsource/roboto@npm:5.3.0"
+  checksum: 10c0/68420d2c669ba05f0ea466343151c6d2efff85b05cedbf0f990c58635d86035cae5e7c4904db9abc7b9fd21c5ad179788243ec9dff0c30dfab90679ae2d226f9
+  languageName: node
+  linkType: hard
+
 "@humanfs/core@npm:^0.19.2":
   version: 0.19.2
   resolution: "@humanfs/core@npm:0.19.2"
@@ -2931,6 +2945,8 @@ __metadata:
   resolution: "thefeelingsdiary@workspace:."
   dependencies:
     "@eslint/js": "npm:^10.0.1"
+    "@fontsource/nunito": "npm:5.3.0"
+    "@fontsource/roboto": "npm:5.3.0"
     "@testing-library/dom": "npm:^10.4.2"
     "@testing-library/jest-dom": "npm:^8.0.0"
     "@testing-library/react": "npm:^16.3.3"
