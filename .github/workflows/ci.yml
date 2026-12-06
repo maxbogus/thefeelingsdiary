@@ -40,3 +40,6 @@ jobs:
 
       - name: Build
         run: yarn build
+
+      - name: Assets budget (wasm gzip, models manifest)
+        run: make assets-check

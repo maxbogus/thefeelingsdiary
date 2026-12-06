@@ -71,9 +71,9 @@ export default tseslint.config(
     },
   },
 
-  // Конфиги сборки исполняются в Node.
+  // Конфиги сборки и скрипты исполняются в Node.
   {
-    files: ['*.config.{js,ts}', 'eslint.config.js'],
+    files: ['*.config.{js,ts}', 'eslint.config.js', 'scripts/**/*.{js,mjs}'],
     languageOptions: {
       globals: globals.node,
     },

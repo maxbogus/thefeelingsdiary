@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "budget": {
+    "wasmGzipBytes": 1258291,
+    "comment": "1.2 MiB gzip суммарно на все wasm-ассеты (ADR-003)"
+  },
+  "origin": {
+    "weights": "/models",
+    "policy": "allowRemoteModels=false; веса и wasm отдаются только с нашего origin"
+  },
+  "packs": []
+}

@@ -13,7 +13,7 @@ GITLEAKS ?= gitleaks
 
 .PHONY: help node-check install dev build preview lint lint-critical lint-fix \
         format format-check type-check test test-coverage check ci-critical \
-        secrets-scan clean
+        secrets-scan assets-check clean
 
 help: ## Список целей
 	@printf "\n\033[1mthefeelingsdiary\033[0m — локальный дневник чувств\n\n"
@@ -60,7 +60,7 @@ test: ## Vitest (один прогон)
 test-coverage: ## Vitest с покрытием
 	$(YARN) test:coverage
 
-check: lint type-check test ## Полная локальная проверка
+check: lint type-check test assets-check ## Полная локальная проверка
 
 ci-critical: node-check lint-critical format-check type-check ## Быстрый гейт (pre-push, < 30 с)
 
@@ -70,6 +70,9 @@ secrets-scan: ## gitleaks по индексированным изменения
 	else \
 	  echo "⚠ gitleaks не установлен — проверка пропущена (см. docs/HANDOFF.md)"; \
 	fi
+
+assets-check: ## Манифест ассетов и бюджет WASM (ADR-003)
+	node scripts/check-assets.mjs
 
 clean: ## Удалить артефакты сборки
 	rm -rf dist coverage node_modules/.vite .vite

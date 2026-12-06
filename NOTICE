@@ -1,0 +1,46 @@
+# NOTICE — происхождение кода и ассетов
+
+Проект: `thefeelingsdiary`. Обновлено: 2026-12-06 (TFD-0.3).
+
+Файл фиксирует происхождение перенесённого кода и моделей. Политика доноров —
+`~/Repositories/donors.md` §1.1: весь локальный код принадлежит владельцу
+проекта, ограничений на копирование нет; сторонние библиотеки и модели
+сохраняют свои лицензии.
+
+## 1. Перенесённый код доноров
+
+| Модуль в этом репозитории | Источник | Лицензия источника | Что взято |
+|---|---|---|---|
+| `.husky/pre-commit`, `.husky/commit-msg`, `.husky/pre-push`, `.gitleaks.toml` | `hackathons/finance_academy` (донор `LOC-FA-01`) | собственный код владельца | структура хуков, gitleaks-гейт, проверка Conventional Commits |
+| `Makefile` (структура целей и `help`) | `career/candidate-tracker` (донор `LOC-CT-01`) | собственный код владельца | self-documenting цели, `ci-critical` |
+
+Планируется к переносу (задачи `TFD-1.11`, `TFD-2.1`):
+
+| Модуль | Источник | Лицензия |
+|---|---|---|
+| Лексикон T0 (`lexicon.py`, `signals.py`, `baseline.py`) | `neuro-slop-detector` (донор `LOC-NEURO-01`) | **MIT** |
+| Словари эмоциональной лексики и `count_emotional_markers` | `telegram-chat-analysis/backend/src/core/nlp/text_markers.py` (донор `LOC-TCA-02`) | собственный код владельца |
+| Манифест весов и sha256-провенанс | `hackathons/product_factory` (донор `LOC-PF-01`) | собственный код владельца |
+
+## 2. Модели
+
+| Пак | Модель | Лицензия | Примечание |
+|---|---|---|---|
+| `mood` | `cointegrated/rubert-tiny2` + `seara/rubert-tiny2-russian-sentiment` | MIT | конвертация в ONNX выполняется нами (`TFD-2.1`), артефакты — с нашего origin |
+| `mood-multi` | `lxyuan/distilbert-base-multilingual-cased-sentiments-student` (конвертация Xenova) | Apache-2.0 | 3–9 `[UNK]` на русском — см. `docs/ADR-002` |
+| `semantic` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | Apache-2.0 | |
+| `emotions` | GoEmotions-совместимая мультиязычная модель | **не подтверждена** | лицензия проверяется до реализации (`TFD-3.2`) |
+
+Веса не коммитятся: `models/` и `*.onnx` в `.gitignore`. Происхождение и sha256 —
+`models.manifest.json`, проверка — `make assets-check`.
+
+## 3. Библиотеки (не «свой код»)
+
+React 19.3 — MIT · Vite 8.4 — MIT · TypeScript 5.9 — Apache-2.0 ·
+TipTap 3.35 — MIT (Pro-расширения платные, не используются) ·
+`idb-keyval` 6.3 — Apache-2.0 · `@huggingface/transformers` 4.3 — Apache-2.0 ·
+`onnxruntime-web` — MIT · `vite-plugin-pwa` — MIT · Workbox — MIT ·
+`@fontsource/nunito`, `@fontsource/roboto` — OFL-1.1.
+
+Полные тексты лицензий — в `node_modules/<package>/LICENSE`; при деплое статики
+сопроводительный список лицензий прилагается отдельным файлом.
