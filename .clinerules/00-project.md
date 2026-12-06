@@ -3,36 +3,45 @@
 Локальный дневник чувств: React + Vite, данные в IndexedDB, ML на устройстве.
 Реестр задач: TaskHub, проект `thefeelingsdiary`.
 
-## Архитектура (целевая, по ADR-001/002/003)
+## Архитектура (по ADR-001/002/003/004)
 
 ```
 src/
-  app/            # bootstrap, одноэкранный shell (без роутера)
-  entities/entry/ # модель записи, zod-схема, сериализация
+  app/            # bootstrap, store (zustand), одноэкранный shell (без роутера)
+  entities/entry/ # zod-модель записи, docToPlaintext, месячная группировка
   features/
-    editor/       # TipTap, тулбар, автосейв
-    list/         # месячная группировка, infinite scroll
-    search/       # поиск по title + plaintext
-    mood/         # выбор настроения (3 состояния) + подсказка
-    insights/     # ML-панель, тренды
-    backup/       # экспорт/импорт JSON, Markdown, печать PDF
-  storage/        # IndexedDB-репозиторий, schemaVersion, квоты
-  ml/
-    worker.ts     # transformers.js + ONNX Runtime Web
-    client.ts     # RPC, отмена, кэш по sha256
-    packs.ts      # реестр паков моделей (id, revision, dtype, size, license)
-  ui/             # примитивы, токены, тема
-docs/             # SPEC, ADR, METRICS, MODELS, HANDOFF
+    editor/       # TipTap, тулбар, автосейв (ленивый чанк)
+    list/         # месячные заголовки, карточки, форматирование дат
+    migration/    # Draft→TipTap, dry-run, импорт JSON, откат
+    mood/         # выбор настроения (3 состояния)
+    search/       # поиск по title + plaintext (TFD-1.7, ещё нет)
+    insights/     # ML-панель, тренды (фаза 2)
+    backup/       # экспорт/импорт JSON, Markdown, печать PDF (TFD-1.8)
+  storage/        # IndexedDB (idb), schemaVersion, квоты, репозиторий
+  ml/             # worker.ts, client.ts, packs.ts (фаза 2)
+  ui/             # примитивы, токены (пока в app/styles/global.css)
+docs/             # SPEC, ADR-001..004, MODELS, MIGRATION, HANDOFF
+scripts/          # check-assets.mjs (бюджет WASM), check-bundle.mjs (150 КиБ)
 ```
 
-Ключевые файлы: `docs/SPEC.md` (требования), `docs/ADR-002-compute-ladder.md`
-(WebGPU → WASM → правила), `docs/ADR-003-wasm-boundaries.md` (бюджет ассетов).
+Ключевые файлы: `docs/SPEC.md` (требования), `docs/ADR-004-origin-and-legacy-data.md`
+(origin, миграция, валидация), `docs/MIGRATION.md` (runbook выкатки и откатa).
 
 ## Команды
 
-Каркас появится в `TFD-1.1`/`TFD-1.2`; тогда единая точка входа — `make help`
-(`install`, `dev`, `build`, `lint`, `type-check`, `test`, `e2e`, `check`,
-`ci-critical`, `secrets-scan`, `models-fetch`).
+Единая точка входа — `make help`:
+
+```bash
+make install        # yarn install (Node 24 из .nvmrc)
+make dev            # http://localhost:5173
+make build          # tsc --noEmit + vite build → dist/
+make preview        # предпросмотр собранного бандла
+make check          # lint + типы + тесты + build + assets-check + bundle-check
+make ci-critical    # быстрый гейт для pre-push (< 30 с)
+make bundle-check   # первый экран ≤ 150 КиБ gzip (SPEC §6)
+make assets-check   # манифест моделей и бюджет WASM (ADR-003)
+make secrets-scan   # gitleaks по индексированным изменениям
+```
 
 ## Гочи
 
@@ -49,3 +58,10 @@ docs/             # SPEC, ADR, METRICS, MODELS, HANDOFF
    `sha256(text)+model+revision+dtype`.
 7. **GitHub Pages не умеет заголовки** → single-thread WASM; threads только на
    хостинге с `_headers`.
+8. **Деплой только на тот же origin.** `localStorage` привязан к
+   `scheme://host:port`: выкатка на другой домен/схему = потеря доступа к старым
+   записям. Основной таргет — nginx на `https://thefeelingsdiary.ru`
+   (ADR-004, `docs/MIGRATION.md`).
+9. **`content` в legacy — строка JSON, `created` — `Date.toString()`,
+   `color` — `red|green|yellow`.** Не «улучшать» формат при чтении: конвертер
+   обязан сохранить plaintext побайтово.

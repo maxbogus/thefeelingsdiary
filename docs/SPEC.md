@@ -36,7 +36,8 @@ interface Entry {
   mood: Mood | null;       // null = пользователь ещё не выбрал
   doc: TipTapJSON;         // документ редактора
   text: string;            // производный plaintext: поиск, статистика, ML
-  legacyId?: number;       // id из localStorage["entries"]
+  legacyId?: number;       // id из localStorage["entries"] (число, может повторяться)
+  legacyCreated?: string;  // created как есть: (new Date).toString() из старого дневника
   analysis?: Analysis;     // кэш ML по версии текста
 }
 
@@ -57,18 +58,40 @@ interface Analysis {
 
 ## 4. Миграция (обязательна)
 
-Источник: `localStorage["entries"]` — массив
-`{ color, id, content: RawDraftContentState, created: "…", title }`.
+Источник: `localStorage["entries"]` — JSON-массив записей вида
+
+```ts
+interface LegacyEntry {
+  color: 'red' | 'green' | 'yellow' | null;  // enum темы, НЕ 'Good'/'Terrible'/'Normal'
+  id: number;                                // id = entry?.id ?? entries.length → повторяется
+  content: string;                           // JSON.stringify(RawDraftContentState), т.е. СТРОКА
+  created: string;                           // (new Date).toString(), напр.
+                                             // "Mon Dec 07 2026 00:20:04 GMT+0300 (Moscow Standard Time)"
+  title: string;
+}
+```
+
+Факты подтверждены по живому бандлу `main.29b9ecaa.js` (см. `ADR-004`):
+`Good`/`Terrible`/`Normal` — отдельный enum **подписей**; в `color` лежит
+`red`/`green`/`yellow`; `content` — строка JSON; `created` — локализованный
+`Date.toString()`; `id` — число и переиспользуется после удаления.
 
 1. Авто-бэкап сырой строки в `meta.legacyBackup` + предложение скачать JSON.
 2. Dry-run экран: количество записей, сколько с форматированием, предпросмотр 3
    записей до/после.
-3. Конвертация `RawDraftContentState → TipTap JSON`:
+3. Конвертация `RawDraftContentState → TipTap JSON` (`JSON.parse(content)`):
    `unstyled→paragraph`, `header-one…six→heading(level)`,
    `blockquote→blockquote`, `code-block→codeBlock`,
    `unordered-list-item/ordered-list-item→bulletList/orderedList`,
    inline `BOLD/ITALIC/UNDERLINE/CODE→bold/italic/underline/code`,
    `atomic` и `entityMap` — в отчёт как неподдержанные.
+   Настроение: `green→good`, `yellow→normal`, `red→terrible`;
+   терпимые алиасы (`Good`/`Terrible`/`Normal`, `#A3D84D`/`#E9C056`/`#F66C63`)
+   приводятся к тем же значениям; `null` остаётся `null`; прочее — `mood: null`
+   и запись попадает в отчёт «требует внимания» (молча не угадываем).
+   Время: `createdAt` — ISO из `new Date(created)` с regex-фолбэком на
+   локализованный хвост; исходная строка сохраняется в `legacyCreated`.
+   Группировка по месяцам — по локальной дате, как в старом сайте.
 4. Сверка: `plaintext(doc) === plaintext(raw)` побайтно, иначе запись помечается
    «требует внимания» и не мигрируется молча.
 5. `localStorage` не удаляется до подтверждения; откат одной кнопкой; повторный
