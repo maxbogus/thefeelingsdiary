@@ -9,10 +9,10 @@
 src/
   app/            # bootstrap, store (zustand), одноэкранный shell (без роутера)
   app/assets/     # логотипы футера (VK, Alpha Function) — перенесены с исходного сайта
-  entities/entry/ # zod-модель записи, docToPlaintext, месячная группировка
+  entities/entry/ # zod-модель записи, docToPlaintext, группировка месяцев/дней, фильтр
   features/
     editor/       # TipTap, тулбар, автосейв (ленивый чанк)
-    list/         # месячные заголовки, карточки, форматирование дат
+    list/         # липкие заголовки дат, фильтры, окно ленты (feed/useInfiniteFeed), карточки
     migration/    # Draft→TipTap, dry-run, импорт JSON, откат
     mood/         # выбор настроения (3 состояния)
     search/       # поиск по title + plaintext (TFD-1.7, ещё нет)
@@ -26,7 +26,9 @@ scripts/          # check-assets.mjs (WASM), check-bundle.mjs (150 КиБ), chec
 ```
 
 Ключевые файлы: `docs/SPEC.md` (требования), `docs/ADR-004-origin-and-legacy-data.md`
-(origin, миграция, валидация), `docs/MIGRATION.md` (runbook выкатки и откатa).
+(origin, миграция, валидация), `docs/ADR-005-list-rendering.md` (лента: окно,
+контейнмент, порог для виртуализации), `docs/MIGRATION.md` (runbook выкатки и
+откатa).
 Дизайн-токены — `src/app/styles/global.css` (шкала и цвета исходного сайта,
 TFD-1.17), стили экранов — `src/app/styles/app.css`.
 
@@ -74,3 +76,14 @@ make secrets-scan   # gitleaks по индексированным измене�
     живут в `global.css` и зафиксированы `scripts/check-styles.mjs`. Меняете
     значение — меняете гейт и `docs/SPEC.md` §5, иначе `make check` падает.
     Шрифты — `@fontsource` 5.3.0 (5.3.1 в карантине `npmMinimalAgeGate: 1440`).
+11. **Лента: окно, а не пагинация данных.** `PAGE_SIZE = 50` по глобальному
+    индексу, счётчик месяца — по полному отфильтрованному набору; окно
+    сбрасывается только по смене фильтра (иначе автосейв схлопывает список).
+    `content-visibility` вешается на `.entry`, не на `.day`/`.month` — иначе
+    липкие заголовки ломаются. Виртуализацию-библиотеку не добавлять без замера
+    по протоколу `docs/ADR-005-list-rendering.md`.
+12. **Мобильный каркас: один скроллер.** Футер прибит flex-колонкой `100dvh`
+    (`env(safe-area-inset-bottom)`), скроллится `.shell`; не переводить футер на
+    `position: fixed` (нужен padding по реальной высоте) и не добавлять
+    JS-брейкпоинты — экраны переключает `data-screen`. `@media print` обязан
+    снимать `height/overflow`, иначе PDF получит один экран.

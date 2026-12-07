@@ -86,7 +86,17 @@ export function groupByMonth(entries: readonly Entry[]): MonthGroup[] {
     }
   }
 
-  return [...groups.entries()].map(([key, group]) => ({
+  const ordered = [...groups.entries()];
+
+  // «Без даты» — всегда последняя группа. Иначе повреждённая запись оказывалась
+  // в середине хронологии и разрывала месячные полосы.
+  const unknownIndex = ordered.findIndex(([key]) => key === 'unknown');
+  if (unknownIndex !== -1 && unknownIndex !== ordered.length - 1) {
+    const [unknown] = ordered.splice(unknownIndex, 1);
+    if (unknown !== undefined) ordered.push(unknown);
+  }
+
+  return ordered.map(([key, group]) => ({
     key,
     label: group.label,
     entries: group.entries,

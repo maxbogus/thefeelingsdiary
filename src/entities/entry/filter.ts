@@ -1,0 +1,72 @@
+import type { Entry, Mood } from '@/entities/entry/schema';
+
+/**
+ * Фильтр списка записей (TFD-1.31).
+ *
+ * Период считается по ЛОКАЛЬНОЙ дате, ровно как группировка в `group.ts`:
+ * иначе на границе месяца фильтр «Этот месяц» и заголовок месяца показывали бы
+ * разные наборы записей (ADR-004 — та же причина, что и у месячной группы).
+ */
+
+/** Значение фильтра настроения: `'none'` — записи, где настроение не выбрано. */
+export type MoodFilter = Mood | 'none';
+
+/** Период: всё время, текущий календарный месяц или текущий год. */
+export type PeriodFilter = 'all' | 'month' | 'year';
+
+export interface EntryFilter {
+  /** Пустой массив — без ограничения по настроению. */
+  readonly moods: readonly MoodFilter[];
+  readonly period: PeriodFilter;
+}
+
+/** Фильтр без ограничений: «Сбросить» возвращает именно этот объект. */
+export const EMPTY_FILTER: EntryFilter = { moods: [], period: 'all' };
+
+export const PERIOD_LABELS: Readonly<Record<PeriodFilter, string>> = {
+  all: 'Всё время',
+  month: 'Этот месяц',
+  year: 'Этот год',
+};
+
+/**
+ * Активен ли фильтр.
+ *
+ * Нужен, чтобы отличить «записей нет» от «под фильтр ничего не подошло» и
+ * не показывать «Сбросить» на пустом фильтре.
+ */
+export function isFilterActive(filter: EntryFilter): boolean {
+  return filter.moods.length > 0 || filter.period !== 'all';
+}
+
+function inPeriod(createdAt: string, period: PeriodFilter, now: Date): boolean {
+  if (period === 'all') return true;
+
+  const date = new Date(createdAt);
+  if (Number.isNaN(date.getTime())) return false;
+  if (date.getFullYear() !== now.getFullYear()) return false;
+
+  return period === 'year' || date.getMonth() === now.getMonth();
+}
+
+/**
+ * Отбирает записи по настроению и периоду, сохраняя порядок входа (новые сверху).
+ *
+ * При неактивном фильтре возвращается тот же массив: `useMemo` в ленте не
+ * пересобирает группы, пока фильтр не тронут.
+ */
+export function filterEntries(
+  entries: readonly Entry[],
+  filter: EntryFilter,
+  now: Date = new Date(),
+): readonly Entry[] {
+  if (!isFilterActive(filter)) return entries;
+
+  return entries.filter((entry) => {
+    if (!inPeriod(entry.createdAt, filter.period, now)) return false;
+    if (filter.moods.length === 0) return true;
+
+    const mood: MoodFilter = entry.mood ?? 'none';
+    return filter.moods.includes(mood);
+  });
+}

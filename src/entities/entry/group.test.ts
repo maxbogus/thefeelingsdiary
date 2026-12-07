@@ -56,6 +56,17 @@ describe('groupByMonth', () => {
     ]);
   });
 
+  it('«Без даты» всегда последняя группа (TFD-1.30)', () => {
+    const groups = groupByMonth([
+      makeEntry('broken', 'не дата'),
+      makeEntry('dec', localIso(2026, 11, 7)),
+      makeEntry('nov', localIso(2026, 10, 2)),
+    ]);
+
+    expect(groups.map((group) => group.key)).toEqual(['2026-12', '2026-11', 'unknown']);
+    expect(groups.at(-1)?.label).toBe('Без даты');
+  });
+
   it('пустой список даёт пустой результат', () => {
     expect(groupByMonth([])).toEqual([]);
   });

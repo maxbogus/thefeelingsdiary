@@ -1,33 +1,30 @@
-import type { MouseEvent, ReactElement } from 'react';
-import { groupByDay, groupByMonth } from '@/entities/entry/group';
-import type { Entry, Mood } from '@/entities/entry/schema';
+import { useEffect, type MouseEvent, type ReactElement } from 'react';
+import { EMPTY_FILTER, type EntryFilter } from '@/entities/entry/filter';
+import type { Entry } from '@/entities/entry/schema';
 import { formatDate, preview } from '@/features/list/entry-format';
-import { MoodPicker } from '@/features/mood/MoodPicker';
+import { PAGE_SIZE } from '@/features/list/feed';
+import { ListFilters } from '@/features/list/ListFilters';
+import { useInfiniteFeed } from '@/features/list/useInfiniteFeed';
 import { MOOD_LABELS } from '@/features/mood/moods';
 
 /**
- * Список записей: месяцы → дни → карточки (TFD-1.6, TFD-1.23).
+ * Список записей: месяцы → дни → карточки, с фильтрами и бесконечной лентой
+ * (TFD-1.6, TFD-1.23, TFD-1.30…1.32).
  *
- * Пагинации нет намеренно: записи грузятся целиком, а «бесконечная лента»
- * получается лимитом отрисовки на группу. Для 2 000 записей этого достаточно
- * (ADR-002), а поиск и группировка выполняются в памяти.
+ * Данные приходят целиком (ADR-002), поэтому «бесконечность» — это окно
+ * отрисовки: первая порция `PAGE_SIZE`, дальше IntersectionObserver у кнопки
+ * «Показать ещё». Прежний лимит на месяц оставлял записи №31+ недостижимыми.
  */
-
-/** Строк в группе до подписи «и ещё …». */
-const INITIAL_VISIBLE = 30;
 
 export interface EntryListProps {
   readonly entries: readonly Entry[];
   readonly selectedId: string | null;
-  /**
-   * Настроение выбранной записи: быстрая панель показывает актуальный выбор,
-   * а не всегда «ничего не выбрано» (TFD-1.20).
-   */
-  readonly selectedMood: Mood | null;
+  readonly filter: EntryFilter;
+  readonly onFilterChange: (filter: EntryFilter) => void;
   readonly onSelect: (id: string) => void;
-  /** Тап по настроению: применяет его к открытой записи или создаёт новую (US-3). */
-  readonly onQuickMood: (mood: Mood) => void;
   readonly onDelete: (id: string) => void;
+  /** Скроллер ленты: на мобильном это `.shell`, на десктопе — окно. */
+  readonly scrollRoot?: HTMLElement | null;
 }
 
 function titleOf(entry: Entry): string {
@@ -87,12 +84,25 @@ function EntryRow({ entry, selected, onSelect, onDelete }: EntryRowProps): React
 export function EntryList({
   entries,
   selectedId,
-  selectedMood,
+  filter,
+  onFilterChange,
   onSelect,
-  onQuickMood,
   onDelete,
+  scrollRoot = null,
 }: EntryListProps): ReactElement {
-  const groups = groupByMonth(entries);
+  const { feed, hasMore, loadMore, sentinelRef, revealEntry } = useInfiniteFeed(
+    entries,
+    filter,
+    scrollRoot,
+  );
+
+  // Выбранная запись (в том числе восстановленная после undo) не должна
+  // оказаться за пределами окна: иначе подсветка ведёт в никуда.
+  useEffect(() => {
+    if (selectedId !== null) revealEntry(selectedId);
+  }, [selectedId, revealEntry]);
+
+  const nothingMatched = entries.length > 0 && feed.total === 0;
 
   return (
     <section className="list" aria-label="Записи">
@@ -100,27 +110,37 @@ export function EntryList({
         <h1 className="list__title">Дневник чувств</h1>
       </header>
 
-      <div className="quick">
-        <p className="quick__label">Отметить настроение одним касанием</p>
-        <MoodPicker value={selectedMood} onChange={onQuickMood} />
-        <p className="quick__hint">Записи хранятся на этом устройстве и никуда не отправляются.</p>
-      </div>
+      <ListFilters
+        filter={filter}
+        onChange={onFilterChange}
+        shown={feed.shown}
+        total={feed.total}
+      />
 
-      {groups.length === 0 ? (
+      {entries.length === 0 ? (
+        <p className="empty">Записей пока нет. Нажмите «+» в шапке, чтобы создать первую.</p>
+      ) : nothingMatched ? (
         <p className="empty">
-          Записей пока нет. Начните с настроения выше — запись создастся сама, текст добавите потом.
+          Под фильтр ничего не подошло.{' '}
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              onFilterChange(EMPTY_FILTER);
+            }}
+          >
+            Сбросить фильтр
+          </button>
         </p>
       ) : (
-        groups.map((group) => {
-          const visible = group.entries.slice(0, INITIAL_VISIBLE);
-
-          return (
-            <section key={group.key} className="month">
+        <>
+          {feed.months.map((month) => (
+            <section key={month.key} className="month">
               <h2 className="month__title">
-                {group.label}
-                <span className="month__count">{group.entries.length}</span>
+                {month.label}
+                <span className="month__count">{month.total}</span>
               </h2>
-              {groupByDay(visible).map((day) => (
+              {month.days.map((day) => (
                 <div key={day.key} className="day">
                   <h3 className="day__title">
                     {day.label}
@@ -139,14 +159,23 @@ export function EntryList({
                   </ul>
                 </div>
               ))}
-              {group.entries.length > INITIAL_VISIBLE ? (
-                <p className="month__more">
-                  и ещё {group.entries.length - INITIAL_VISIBLE} в этом месяце
-                </p>
-              ) : null}
             </section>
-          );
-        })
+          ))}
+
+          {hasMore ? (
+            <div className="list__more">
+              {/* Сентинел — настоящая кнопка: работает без IntersectionObserver. */}
+              <button
+                ref={sentinelRef}
+                type="button"
+                className="button button--ghost"
+                onClick={loadMore}
+              >
+                Показать ещё {Math.min(PAGE_SIZE, feed.total - feed.shown)}
+              </button>
+            </div>
+          ) : null}
+        </>
       )}
     </section>
   );

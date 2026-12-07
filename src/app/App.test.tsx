@@ -1,8 +1,9 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { App } from '@/app/App';
 import { useDiary } from '@/app/store';
+import { EMPTY_FILTER } from '@/entities/entry/filter';
 import { openTfdDatabase } from '@/storage/db';
 
 /** Чистим хранилище между тестами: имя БД у приложения фиксированное. */
@@ -14,6 +15,7 @@ beforeEach(async () => {
     error: null,
     loading: false,
     lastDeleted: null,
+    filter: EMPTY_FILTER,
   });
   globalThis.localStorage.clear();
 
@@ -89,11 +91,12 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Дневник чувств' });
 
     // Первый тап создаёт запись (US-3) и открывает её.
-    await user.click(screen.getAllByRole('button', { name: 'Хорошо' })[0]!);
+    await user.click(screen.getByRole('button', { name: 'Хорошо' }));
     await screen.findByText('Без названия');
 
-    // Второй тап — уже настроение этой записи, а не новая пустышка.
-    await user.click(screen.getAllByRole('button', { name: 'Плохо' })[0]!);
+    // Второй тап — уже настроение открытой записи в её собственном пикере.
+    const editor = await screen.findByRole('region', { name: 'Редактор записи' });
+    await user.click(within(editor).getByRole('button', { name: 'Плохо' }));
 
     await waitFor(() => {
       expect(useDiary.getState().entries[0]?.mood).toBe('terrible');
@@ -121,5 +124,60 @@ describe('App', () => {
       expect(useDiary.getState().entries).toHaveLength(1);
     });
     expect(screen.queryByText('Запись удалена')).toBeNull();
+  });
+
+  it('держит добавление в шапке, а не в FAB (TFD-1.33)', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Дневник чувств' });
+
+    // `.list__header` внутри секции тоже отдаётся как banner, поэтому целимся
+    // в шапку каркаса по классу, а не по роли.
+    const bar = document.querySelector<HTMLElement>('.app-bar');
+    expect(bar).not.toBeNull();
+    expect(within(bar!).getByRole('button', { name: 'Новая запись' })).toBeVisible();
+    expect(document.querySelector('.fab')).toBeNull();
+  });
+
+  it('чип фильтра не создаёт запись, а включает фильтр (TFD-1.31)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Дневник чувств' });
+
+    await user.click(screen.getByRole('button', { name: 'Фильтр: Плохо' }));
+
+    expect(useDiary.getState().entries).toHaveLength(0);
+    expect(useDiary.getState().filter).toEqual({ moods: ['terrible'], period: 'all' });
+  });
+
+  it('переключает экран списка и редактора, «назад» закрывает запись (TFD-1.33)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Дневник чувств' });
+
+    expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'list');
+
+    await user.click(screen.getByRole('button', { name: 'Новая запись' }));
+    await screen.findByText('Без названия');
+
+    expect(useDiary.getState().selectedId).not.toBeNull();
+    expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'editor');
+
+    window.dispatchEvent(new PopStateEvent('popstate'));
+
+    await waitFor(() => {
+      expect(useDiary.getState().selectedId).toBeNull();
+    });
+    expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'list');
+  });
+
+  it('держит блок настроения в колонке редактора, а не в списке (US-3)', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Дневник чувств' });
+
+    const list = screen.getByRole('region', { name: 'Записи' });
+    const shellEditor = document.querySelector<HTMLElement>('.shell__editor');
+    expect(shellEditor).not.toBeNull();
+    expect(within(shellEditor!).getByRole('button', { name: 'Хорошо' })).toBeVisible();
+    expect(within(list).queryByRole('button', { name: 'Хорошо' })).toBeNull();
   });
 });

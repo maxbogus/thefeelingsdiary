@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { EMPTY_FILTER, type EntryFilter } from '@/entities/entry/filter';
 import type { Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
 import type { EntriesRepo } from '@/storage/entries-repo';
 import { StorageQuotaError, withQuotaGuard } from '@/storage/quota';
@@ -29,16 +30,23 @@ export interface DiaryState {
    * и не требует похода в IndexedDB до нажатия «Отменить».
    */
   readonly lastDeleted: Entry | null;
+  /**
+   * Активный фильтр списка (TFD-1.31). Живёт только в сессии: между
+   * перезагрузками не сохраняется — дневник не должен «открываться» пустым
+   * из-за фильтра, о котором пользователь забыл.
+   */
+  readonly filter: EntryFilter;
 
   // Свойства-функции, а не методы: иначе strictTypeChecked ругается на
   // unbound-method при передаче `store.init` в эффект.
   readonly init: (repo: EntriesRepo) => Promise<void>;
   readonly refresh: () => Promise<void>;
   readonly select: (id: string | null) => void;
+  readonly setFilter: (filter: EntryFilter) => void;
   readonly createEntry: (mood: Mood | null) => Promise<string | null>;
   readonly saveEntry: (id: string, patch: EntryPatch) => Promise<void>;
   readonly removeEntry: (id: string) => Promise<void>;
-  readonly restoreLastDeleted: () => Promise<void>;
+  readonly restoreLastDeleted: () => Promise<string | null>;
   readonly dismissDeleted: () => void;
   readonly setError: (message: string | null) => void;
 }
@@ -56,6 +64,7 @@ export const useDiary = create<DiaryState>()((set, get) => ({
   error: null,
   selectedId: null,
   lastDeleted: null,
+  filter: EMPTY_FILTER,
 
   async init(repo) {
     set({ repo, loading: true, error: null });
@@ -81,6 +90,10 @@ export const useDiary = create<DiaryState>()((set, get) => ({
 
   select(id) {
     set({ selectedId: id });
+  },
+
+  setFilter(filter) {
+    set({ filter });
   },
 
   async createEntry(mood) {
@@ -135,19 +148,24 @@ export const useDiary = create<DiaryState>()((set, get) => ({
 
   async restoreLastDeleted() {
     const { repo, lastDeleted } = get();
-    if (repo === null || lastDeleted === null) return;
+    if (repo === null || lastDeleted === null) return null;
 
     try {
       const restored = await withQuotaGuard(() => repo.put(lastDeleted));
+      // Восстановленная запись сразу открывается: пользователь нажал
+      // «Отменить» — он ждёт увидеть именно её, а не искать в ленте.
       set((state) => ({
         entries: [restored, ...state.entries].sort((left, right) =>
           right.createdAt.localeCompare(left.createdAt),
         ),
         lastDeleted: null,
+        selectedId: restored.id,
         error: null,
       }));
+      return restored.id;
     } catch (error) {
       set({ error: describeError(error) });
+      return null;
     }
   },
 

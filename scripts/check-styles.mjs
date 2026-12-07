@@ -66,6 +66,8 @@ const LAYOUT = [
   ['--size-fab', '56px'],
   ['--size-fab-icon', '24px'],
   ['--size-social', '32px'],
+  ['--size-month-header', '56px'],
+  ['--size-day-header', '32px'],
   ['--tracking-ui', '0.15px'],
 ];
 

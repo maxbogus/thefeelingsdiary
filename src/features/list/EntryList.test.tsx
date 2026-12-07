@@ -1,7 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { emptyDoc, type Entry, type Mood } from '@/entities/entry/schema';
+import { EMPTY_FILTER, type EntryFilter } from '@/entities/entry/filter';
+import { emptyDoc, type Entry } from '@/entities/entry/schema';
 import { EntryList } from '@/features/list/EntryList';
 import { formatDate, preview } from '@/features/list/entry-format';
 
@@ -26,9 +27,9 @@ const noop = (): void => {
 interface RenderOptions {
   readonly entries?: readonly Entry[];
   readonly selectedId?: string | null;
-  readonly selectedMood?: Mood | null;
+  readonly filter?: EntryFilter;
+  readonly onFilterChange?: (filter: EntryFilter) => void;
   readonly onSelect?: (id: string) => void;
-  readonly onQuickMood?: (mood: Mood) => void;
   readonly onDelete?: (id: string) => void;
 }
 
@@ -37,16 +38,25 @@ function renderList(options: RenderOptions = {}): void {
     <EntryList
       entries={options.entries ?? []}
       selectedId={options.selectedId ?? null}
-      selectedMood={options.selectedMood ?? null}
+      filter={options.filter ?? EMPTY_FILTER}
+      onFilterChange={options.onFilterChange ?? noop}
       onSelect={options.onSelect ?? noop}
-      onQuickMood={options.onQuickMood ?? noop}
       onDelete={options.onDelete ?? noop}
     />,
   );
 }
 
+/** Порция записей одного дня: нужна, чтобы перейти через PAGE_SIZE. */
+function manyEntries(count: number): Entry[] {
+  return Array.from({ length: count }, (_, index) =>
+    makeEntry(`запись-${String(index)}`, {
+      createdAt: new Date(2026, 11, 7, 12, 0, 0 - index).toISOString(),
+    }),
+  );
+}
+
 describe('EntryList', () => {
-  it('показывает месячные заголовки и карточки записей', () => {
+  it('показывает месячные и дневные заголовки и карточки записей', () => {
     renderList({
       entries: [
         makeEntry('декабрь'),
@@ -57,27 +67,8 @@ describe('EntryList', () => {
     expect(screen.getByRole('heading', { name: 'Дневник чувств' })).toBeVisible();
     expect(screen.getByText(/Декабрь 2026/)).toBeVisible();
     expect(screen.getByText(/Ноябрь 2026/)).toBeVisible();
+    expect(screen.getByRole('heading', { level: 3, name: /2 ноября/ })).toBeVisible();
     expect(screen.getByText('декабрь')).toBeVisible();
-  });
-
-  it('создаёт запись одним касанием по настроению (US-3)', async () => {
-    const user = userEvent.setup();
-    const onQuickMood = vi.fn();
-    renderList({ onQuickMood });
-
-    await user.click(screen.getByRole('button', { name: 'Плохо' }));
-
-    expect(onQuickMood).toHaveBeenCalledWith('terrible');
-  });
-
-  it('показывает настроение открытой записи в быстрой панели (TFD-1.20)', () => {
-    renderList({ entries: [makeEntry('запись')], selectedId: 'запись', selectedMood: 'normal' });
-
-    expect(screen.getByRole('button', { name: 'Нормально' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    expect(screen.getByRole('button', { name: 'Хорошо' })).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('удаляет по отдельной кнопке, не открывая запись (TFD-1.22)', async () => {
@@ -131,6 +122,51 @@ describe('EntryList', () => {
     renderList();
 
     expect(screen.getByText(/Записей пока нет/)).toBeVisible();
+  });
+
+  it('фильтрует записи по настроению (TFD-1.31)', () => {
+    renderList({
+      entries: [makeEntry('хорошая', { mood: 'good' }), makeEntry('плохая', { mood: 'terrible' })],
+      filter: { moods: ['terrible'], period: 'all' },
+    });
+
+    expect(screen.getByText('плохая')).toBeVisible();
+    expect(screen.queryByText('хорошая')).toBeNull();
+  });
+
+  it('объясняет пустой результат фильтра и даёт сбросить (TFD-1.31)', async () => {
+    const user = userEvent.setup();
+    const onFilterChange = vi.fn();
+    renderList({
+      entries: [makeEntry('хорошая', { mood: 'good' })],
+      filter: { moods: ['terrible'], period: 'all' },
+      onFilterChange,
+    });
+
+    expect(screen.getByText(/Под фильтр ничего не подошло/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Сбросить фильтр' }));
+    expect(onFilterChange).toHaveBeenCalledWith(EMPTY_FILTER);
+  });
+
+  it('не оставляет тупика «и ещё N в этом месяце» (TFD-1.32)', () => {
+    renderList({ entries: manyEntries(40) });
+
+    expect(screen.queryByText(/и ещё/)).toBeNull();
+  });
+
+  it('показывает порцию, счётчик окна и подгружает остаток по кнопке (TFD-1.32)', async () => {
+    const user = userEvent.setup();
+    renderList({ entries: manyEntries(60) });
+
+    expect(screen.getByText('Показано 50 из 60')).toBeVisible();
+    // Счётчик месяца живёт по полному набору, а не по окну.
+    expect(screen.getByText('60')).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Показать ещё 10' }));
+
+    expect(screen.getAllByRole('button', { name: /Открыть запись/ })).toHaveLength(60);
+    expect(screen.queryByRole('button', { name: /Показать ещё/ })).toBeNull();
   });
 });
 

@@ -8,6 +8,7 @@ import { EntryList } from '@/features/list/EntryList';
 import { MigrationScreen } from '@/features/migration/MigrationScreen';
 import { isForeignOrigin, readLegacyFromStorage } from '@/features/migration/legacy-source';
 import type { LegacyReadResult } from '@/features/migration/legacy-source';
+import { MoodPicker } from '@/features/mood/MoodPicker';
 import {
   applyMigration,
   backupLegacyRaw,
@@ -49,6 +50,8 @@ export function App(): ReactElement {
   const selectedId = useDiary((state) => state.selectedId);
   const error = useDiary((state) => state.error);
   const lastDeleted = useDiary((state) => state.lastDeleted);
+  const filter = useDiary((state) => state.filter);
+  const setFilter = useDiary((state) => state.setFilter);
   const init = useDiary((state) => state.init);
   const select = useDiary((state) => state.select);
   const createEntry = useDiary((state) => state.createEntry);
@@ -66,6 +69,10 @@ export function App(): ReactElement {
   const dbRef = useRef<IDBPDatabase<TfdDatabase> | null>(null);
   const repoRef = useRef<EntriesRepo | null>(null);
   const cancellationRef = useRef<boolean>(false);
+  // Скроллер ленты: на мобильном это `.shell` — от него зависят и липкие
+  // заголовки дат, и сентинел инфинити-скролла (TFD-1.33).
+  const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
+  const savedScroll = useRef(0);
 
   useEffect(() => {
     cancellationRef.current = false;
@@ -115,6 +122,28 @@ export function App(): ReactElement {
       cancellationRef.current = true;
     };
   }, [init]);
+
+  // Мобильная история (TFD-1.33): системная «назад» должна закрывать запись,
+  // а не приложение. Состояние записи не растёт: pushState только на переходе
+  // «список → запись».
+  const previousSelected = useRef<string | null>(null);
+  useEffect(() => {
+    const previous = previousSelected.current;
+    previousSelected.current = selectedId;
+    if (selectedId !== null && previous === null) {
+      window.history.pushState({ entry: selectedId }, '');
+    }
+  }, [selectedId]);
+
+  useEffect(() => {
+    const handlePop = (): void => {
+      select(null);
+    };
+    window.addEventListener('popstate', handlePop);
+    return () => {
+      window.removeEventListener('popstate', handlePop);
+    };
+  }, [select]);
 
   const existingKeys = useMemo(() => existingLegacyKeys(entries), [entries]);
 
@@ -203,23 +232,55 @@ export function App(): ReactElement {
     void createEntry(mood);
   };
 
+  /** Запоминаем позицию ленты до открытия записи: возврат не должен прыгать. */
+  const handleSelect = (id: string): void => {
+    if (selectedId === null && scrollRoot !== null) savedScroll.current = scrollRoot.scrollTop;
+    select(id);
+  };
+
+  const handleClose = (): void => {
+    select(null);
+    requestAnimationFrame(() => {
+      if (scrollRoot !== null && typeof scrollRoot.scrollTo === 'function') {
+        scrollRoot.scrollTo({ top: savedScroll.current });
+      }
+    });
+  };
+
   return (
     <div className="app">
       {/* Шапка старого сайта: 56px, #F6F6F6, «Feelings diary» 20/24 Nunito 800. */}
       <header className="app-bar">
         <p className="app-bar__brand">Feelings diary</p>
-        <button
-          type="button"
-          className="link app-bar__action"
-          onClick={() => {
-            setStage('migration');
-          }}
-        >
-          Импорт старого дневника
-        </button>
+        <div className="app-bar__actions">
+          {/* Добавление переехало из FAB в шапку: на мобильном FAB перекрывал
+              соц-строку футера (TFD-1.29, TFD-1.33). */}
+          <button
+            type="button"
+            className="app-bar__add"
+            aria-label="Новая запись"
+            title="Новая запись"
+            onClick={() => {
+              void createEntry(null);
+            }}
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" fill="currentColor" />
+            </svg>
+          </button>
+          <button
+            type="button"
+            className="link app-bar__action"
+            onClick={() => {
+              setStage('migration');
+            }}
+          >
+            Импорт старого дневника
+          </button>
+        </div>
       </header>
 
-      <main className="shell">
+      <main className="shell" ref={setScrollRoot}>
         {notice !== null ? (
           <p className="banner banner--ok" role="status">
             {notice}
@@ -231,13 +292,14 @@ export function App(): ReactElement {
           </p>
         ) : null}
 
-        <div className="shell__body">
+        <div className="shell__body" data-screen={selected === null ? 'list' : 'editor'}>
           <EntryList
             entries={entries}
             selectedId={selectedId}
-            selectedMood={selected?.mood ?? null}
-            onSelect={select}
-            onQuickMood={handleQuickMood}
+            filter={filter}
+            onFilterChange={setFilter}
+            onSelect={handleSelect}
+            scrollRoot={scrollRoot}
             onDelete={(id) => {
               void removeEntry(id);
             }}
@@ -245,7 +307,18 @@ export function App(): ReactElement {
 
           <div className="shell__editor">
             {selected === null ? (
-              <p className="empty">Выберите запись слева или создайте новую.</p>
+              <>
+                {/* Настроение — первый шаг создания: отсюда запись появляется
+                    одним касанием (US-3). Блок живёт у редактора, а не в списке. */}
+                <div className="quick">
+                  <p className="quick__label">Отметить настроение одним касанием</p>
+                  <MoodPicker value={null} onChange={handleQuickMood} />
+                  <p className="quick__hint">
+                    Записи хранятся на этом устройстве и никуда не отправляются.
+                  </p>
+                </div>
+                <p className="empty">Выберите запись слева или создайте новую.</p>
+              </>
             ) : (
               <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
                 <EntryEditor
@@ -254,9 +327,7 @@ export function App(): ReactElement {
                   onSave={(patch) => {
                     void saveEntry(selected.id, patch);
                   }}
-                  onClose={() => {
-                    select(null);
-                  }}
+                  onClose={handleClose}
                   onDelete={() => {
                     void removeEntry(selected.id);
                   }}
@@ -265,21 +336,6 @@ export function App(): ReactElement {
             )}
           </div>
         </div>
-
-        {/* Floating add: 56px чёрный круг, иконка 24px (legacy `.addBackground`). */}
-        <button
-          type="button"
-          className="fab"
-          aria-label="Новая запись"
-          title="Новая запись"
-          onClick={() => {
-            void createEntry(null);
-          }}
-        >
-          <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" fill="currentColor" />
-          </svg>
-        </button>
 
         {/* После удаления: тост вместо модального confirm (TFD-1.22). */}
         {lastDeleted === null ? null : (
