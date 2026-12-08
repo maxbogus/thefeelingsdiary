@@ -82,18 +82,18 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
 
 ## Следующий шаг
 
-0. **Приёмка дизайн-ревью** — `TFD-1.19`…`TFD-1.27` лежат в `review`;
-   после приёмки `done` → `archived` (роль `reviewer`/`human`).
-1. **`TFD-1.7`** — поиск по title + plaintext (регистронезависимый, ё/е,
-   подсветка, бенч p95 на 2 000 записях). Конвейер готов: `query` добавляется в
-   `EntryFilter` рядом с настроением и периодом.
+`TFD-1.7` (поиск) реализована и лежит в `review`. Открытые приоритеты по RICE:
+
+1. **`TFD-1.9`** — приватность: CSP (`default-src 'self'; script-src 'self'
+   'wasm-unsafe-eval'; connect-src 'self'`) и тест «0 cross-origin». Локальные
+   шрифты, `referrer: no-referrer` и отсутствие аналитики уже закрыты
+   (`TFD-1.17`); полная приёмка зависит от e2e `TFD-1.13`.
 2. **`TFD-1.8`** — бэкап: JSON-экспорт/импорт, Markdown, печать PDF (нужен для
    безопасного откат-деплоя, см. `docs/MIGRATION.md` §4). В `app.css` уже есть
    `@media print`, снимающий скролл-контейнер мобильного каркаса.
-3. **`TFD-1.9`** — приватность: CSP (`default-src 'self'; script-src 'self'
-   'wasm-unsafe-eval'; connect-src 'self'`) и тест «0 cross-origin». Локальные
-   шрифты уже закрыты в `TFD-1.17`.
-4. **`TFD-1.10`/`TFD-1.14`** — PWA-офлайн и выкатка на тот же origin.
+3. **`TFD-1.13`/`TFD-1.14`** — Playwright e2e (включая «0 cross-origin») и
+   выкатка на тот же origin.
+4. **`TFD-1.10`** — PWA-офлайн.
 
 ## Итерация: лента, фильтры, мобильный каркас (2026-12-07, TFD-1.30…1.35)
 
@@ -119,6 +119,23 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
 
 Ручная проверка в браузере (по протоколу ADR-005 §«Что НЕ измерено») осталась
 за владельцем: long tasks/INP при скролле нельзя снять в CI.
+
+## Итерация: поиск (2026-12-08, TFD-1.7)
+
+Поиск по заголовку и телу записи живёт в том же конвейере фильтра, что и
+настроение с периодом: `query?` добавлен в `EntryFilter`; нормализация и
+подсветка — чистый модуль, поле ввода — отдельный компонент.
+
+| Что | Где |
+| --- | --- |
+| `normalizeSearchText`/`normalizeQuery` (нижний регистр, `ё→е`, trim), `entryMatchesQuery`, `highlightSegments` | `entities/entry/search.ts` |
+| `query?` в `EntryFilter`; `isFilterActive`/`filterEntries` учитывают поиск; окно сбрасывается по `filterKey` | `entities/entry/filter.ts`, `features/list/useInfiniteFeed.ts` |
+| Поле «Поиск по записям», «Найдено: N», «Очистить»; пустой результат — «Ничего не найдено по запросу «…»» + «Сбросить поиск»; совпадения в карточке — `<mark class="search__hit">` | `features/search/SearchBox.tsx`, `features/list/EntryList.tsx`, `app.css` |
+
+Проверено на Node 24.22: `yarn test` — **191 тест в 21 файле** (+15), поиск на
+2 000 записей — **p95 0.87 мс** (`search.perf.test.ts`, гейт 20 мс); `tsc
+--noEmit`, `eslint`, `prettier --check`, `styles-check`, `assets-check`,
+`bundle-check` — зелёные; первый экран **106.2 КиБ** gzip из 150.
 
 ## Инварианты (не нарушать)
 

@@ -9,13 +9,13 @@
 src/
   app/            # bootstrap, store (zustand), одноэкранный shell (без роутера)
   app/assets/     # логотипы футера (VK, Alpha Function) — перенесены с исходного сайта
-  entities/entry/ # zod-модель записи, docToPlaintext, группировка месяцев/дней, фильтр
+  entities/entry/ # zod-модель записи, docToPlaintext, группировка месяцев/дней, фильтр, поиск
   features/
     editor/       # TipTap, тулбар, автосейв (ленивый чанк)
     list/         # липкие заголовки дат, фильтры, окно ленты (feed/useInfiniteFeed), карточки
     migration/    # Draft→TipTap, dry-run, импорт JSON, откат
     mood/         # выбор настроения (3 состояния)
-    search/       # поиск по title + plaintext (TFD-1.7, ещё нет)
+    search/       # поле поиска (SearchBox); нормализация/подсветка — entities/entry/search.ts
     insights/     # ML-панель, тренды (фаза 2)
     backup/       # экспорт/импорт JSON, Markdown, печать PDF (TFD-1.8)
   storage/        # IndexedDB (idb), schemaVersion, квоты, репозиторий
