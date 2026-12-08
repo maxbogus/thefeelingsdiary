@@ -64,7 +64,6 @@ describe('EntryList', () => {
       ],
     });
 
-    expect(screen.getByRole('heading', { name: 'Дневник чувств' })).toBeVisible();
     expect(screen.getByText(/Декабрь 2026/)).toBeVisible();
     expect(screen.getByText(/Ноябрь 2026/)).toBeVisible();
     expect(screen.getByRole('heading', { level: 3, name: /2 ноября/ })).toBeVisible();

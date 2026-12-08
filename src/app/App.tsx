@@ -251,7 +251,7 @@ export function App(): ReactElement {
     <div className="app">
       {/* Шапка старого сайта: 56px, #F6F6F6, «Feelings diary» 20/24 Nunito 800. */}
       <header className="app-bar">
-        <p className="app-bar__brand">Feelings diary</p>
+        <h1 className="app-bar__brand">Feelings diary</h1>
         <div className="app-bar__actions">
           {/* Добавление переехало из FAB в шапку: на мобильном FAB перекрывал
               соц-строку футера (TFD-1.29, TFD-1.33). */}

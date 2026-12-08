@@ -29,7 +29,7 @@ describe('App', () => {
   it('открывает пустой дневник и объясняет, что делать', async () => {
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Дневник чувств' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Feelings diary' })).toBeVisible();
     expect(screen.getByText(/Записей пока нет/)).toBeVisible();
     expect(screen.getByText(/Выберите запись слева/)).toBeVisible();
   });
@@ -37,7 +37,7 @@ describe('App', () => {
   it('создаёт запись одним касанием по настроению (US-3)', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole('heading', { name: 'Дневник чувств' });
+    await screen.findByRole('heading', { name: 'Feelings diary' });
 
     await user.click(screen.getByRole('button', { name: 'Плохо' }));
 
@@ -51,14 +51,14 @@ describe('App', () => {
   it('не запускает миграцию, когда старых записей нет', async () => {
     render(<App />);
 
-    expect(await screen.findByRole('heading', { name: 'Дневник чувств' })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Feelings diary' })).toBeVisible();
     expect(screen.queryByText('Перенос старого дневника')).toBeNull();
   });
 
   it('показывает бренд старого сайта и создаёт запись кнопкой «Новая запись» (TFD-1.17)', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole('heading', { name: 'Дневник чувств' });
+    await screen.findByRole('heading', { name: 'Feelings diary' });
 
     // Шапка повторяет исходный сайт: «Feelings diary» в тулбаре.
     expect(screen.getByText('Feelings diary')).toBeVisible();
@@ -74,7 +74,7 @@ describe('App', () => {
 
   it('показывает футер старого сайта с внешними ссылками (TFD-1.18)', async () => {
     render(<App />);
-    await screen.findByRole('heading', { name: 'Дневник чувств' });
+    await screen.findByRole('heading', { name: 'Feelings diary' });
 
     const vk = screen.getByRole('link', { name: 'VK' });
     expect(vk).toHaveAttribute('href', 'https://vk.com/thefeelingsdiary');
@@ -88,7 +88,7 @@ describe('App', () => {
   it('применяет настроение к открытой записи, а не создаёт дубль (TFD-1.20)', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole('heading', { name: 'Дневник чувств' });
+    await screen.findByRole('heading', { name: 'Feelings diary' });
 
     // Первый тап создаёт запись (US-3) и открывает её.
     await user.click(screen.getByRole('button', { name: 'Хорошо' }));
@@ -107,7 +107,7 @@ describe('App', () => {
   it('удаляет запись с возможностью отмены вместо confirm (TFD-1.22)', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole('heading', { name: 'Дневник чувств' });
+    await screen.findByRole('heading', { name: 'Feelings diary' });
 
     await user.click(screen.getByRole('button', { name: 'Новая запись' }));
     await screen.findByText('Без названия');
@@ -128,10 +128,9 @@ describe('App', () => {
 
   it('держит добавление в шапке, а не в FAB (TFD-1.33)', async () => {
     render(<App />);
-    await screen.findByRole('heading', { name: 'Дневник чувств' });
+    await screen.findByRole('heading', { name: 'Feelings diary' });
 
-    // `.list__header` внутри секции тоже отдаётся как banner, поэтому целимся
-    // в шапку каркаса по классу, а не по роли.
+    // Шапка каркаса — единственный banner; целимся по классу `.app-bar`.
     const bar = document.querySelector<HTMLElement>('.app-bar');
     expect(bar).not.toBeNull();
     expect(within(bar!).getByRole('button', { name: 'Новая запись' })).toBeVisible();
@@ -141,7 +140,7 @@ describe('App', () => {
   it('чип фильтра не создаёт запись, а включает фильтр (TFD-1.31)', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole('heading', { name: 'Дневник чувств' });
+    await screen.findByRole('heading', { name: 'Feelings diary' });
 
     await user.click(screen.getByRole('button', { name: 'Фильтр: Плохо' }));
 
@@ -152,7 +151,7 @@ describe('App', () => {
   it('переключает экран списка и редактора, «назад» закрывает запись (TFD-1.33)', async () => {
     const user = userEvent.setup();
     render(<App />);
-    await screen.findByRole('heading', { name: 'Дневник чувств' });
+    await screen.findByRole('heading', { name: 'Feelings diary' });
 
     expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'list');
 
@@ -172,7 +171,7 @@ describe('App', () => {
 
   it('держит блок настроения в колонке редактора, а не в списке (US-3)', async () => {
     render(<App />);
-    await screen.findByRole('heading', { name: 'Дневник чувств' });
+    await screen.findByRole('heading', { name: 'Feelings diary' });
 
     const list = screen.getByRole('region', { name: 'Записи' });
     const shellEditor = document.querySelector<HTMLElement>('.shell__editor');

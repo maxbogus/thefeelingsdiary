@@ -106,10 +106,6 @@ export function EntryList({
 
   return (
     <section className="list" aria-label="Записи">
-      <header className="list__header">
-        <h1 className="list__title">Дневник чувств</h1>
-      </header>
-
       <ListFilters
         filter={filter}
         onChange={onFilterChange}
