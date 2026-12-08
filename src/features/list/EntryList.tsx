@@ -1,11 +1,13 @@
-import { useEffect, type MouseEvent, type ReactElement } from 'react';
+import { Fragment, useEffect, type MouseEvent, type ReactElement } from 'react';
 import { EMPTY_FILTER, type EntryFilter } from '@/entities/entry/filter';
 import type { Entry } from '@/entities/entry/schema';
+import { highlightSegments, normalizeQuery } from '@/entities/entry/search';
 import { formatDate, preview } from '@/features/list/entry-format';
 import { PAGE_SIZE } from '@/features/list/feed';
 import { ListFilters } from '@/features/list/ListFilters';
 import { useInfiniteFeed } from '@/features/list/useInfiniteFeed';
 import { MOOD_LABELS } from '@/features/mood/moods';
+import { SearchBox } from '@/features/search/SearchBox';
 
 /**
  * Список записей: месяцы → дни → карточки, с фильтрами и бесконечной лентой
@@ -38,12 +40,44 @@ function moodOf(entry: Entry): string {
 interface EntryRowProps {
   readonly entry: Entry;
   readonly selected: boolean;
+  /** Нормализованный запрос поиска; пустой — без подсветки (TFD-1.7). */
+  readonly query: string;
   readonly onSelect: (id: string) => void;
   readonly onDelete: (id: string) => void;
 }
 
+/**
+ * Подсветка найденного (TFD-1.7).
+ *
+ * `query` уже нормализован (`normalizeQuery`), а сегменты режутся из исходного
+ * текста — поэтому регистр и «ё/е» в карточке остаются как у автора.
+ */
+function Highlighted({
+  text,
+  query,
+}: {
+  readonly text: string;
+  readonly query: string;
+}): ReactElement {
+  if (query === '') return <>{text}</>;
+
+  return (
+    <>
+      {highlightSegments(text, query).map((segment, index) =>
+        segment.match ? (
+          <mark key={index} className="search__hit">
+            {segment.text}
+          </mark>
+        ) : (
+          <Fragment key={index}>{segment.text}</Fragment>
+        ),
+      )}
+    </>
+  );
+}
+
 /** Одна карточка: кликабельна целиком, удаление — отдельная зона (TFD-1.21). */
-function EntryRow({ entry, selected, onSelect, onDelete }: EntryRowProps): ReactElement {
+function EntryRow({ entry, selected, query, onSelect, onDelete }: EntryRowProps): ReactElement {
   return (
     <li className={`entry${selected ? ' entry--active' : ''}`}>
       {/*
@@ -59,8 +93,12 @@ function EntryRow({ entry, selected, onSelect, onDelete }: EntryRowProps): React
         }}
       >
         <span className={`dot dot--${entry.mood ?? 'none'}`} aria-hidden="true" />
-        <span className="entry__title">{entry.title === '' ? 'Без названия' : entry.title}</span>
-        <span className="entry__text">{preview(entry.text)}</span>
+        <span className="entry__title">
+          <Highlighted text={entry.title === '' ? 'Без названия' : entry.title} query={query} />
+        </span>
+        <span className="entry__text">
+          <Highlighted text={preview(entry.text)} query={query} />
+        </span>
         <span className="entry__meta">
           <time dateTime={entry.createdAt}>{formatDate(entry.createdAt)}</time>
         </span>
@@ -102,10 +140,20 @@ export function EntryList({
     if (selectedId !== null) revealEntry(selectedId);
   }, [selectedId, revealEntry]);
 
+  const query = filter.query ?? '';
+  const normalizedQuery = normalizeQuery(query);
   const nothingMatched = entries.length > 0 && feed.total === 0;
 
   return (
     <section className="list" aria-label="Записи">
+      <SearchBox
+        value={query}
+        onChange={(value) => {
+          onFilterChange({ ...filter, query: value });
+        }}
+        resultCount={feed.total}
+      />
+
       <ListFilters
         filter={filter}
         onChange={onFilterChange}
@@ -117,7 +165,9 @@ export function EntryList({
         <p className="empty">Записей пока нет. Нажмите «+» в шапке, чтобы создать первую.</p>
       ) : nothingMatched ? (
         <p className="empty">
-          Под фильтр ничего не подошло.{' '}
+          {normalizedQuery !== ''
+            ? `Ничего не найдено по запросу «${query.trim()}».`
+            : 'Под фильтр ничего не подошло.'}{' '}
           <button
             type="button"
             className="link"
@@ -125,7 +175,7 @@ export function EntryList({
               onFilterChange(EMPTY_FILTER);
             }}
           >
-            Сбросить фильтр
+            {normalizedQuery !== '' ? 'Сбросить поиск' : 'Сбросить фильтр'}
           </button>
         </p>
       ) : (
@@ -148,6 +198,7 @@ export function EntryList({
                         key={entry.id}
                         entry={entry}
                         selected={entry.id === selectedId}
+                        query={normalizedQuery}
                         onSelect={onSelect}
                         onDelete={onDelete}
                       />

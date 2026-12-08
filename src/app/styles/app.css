@@ -375,6 +375,43 @@
   color: var(--color-text-faint);
 }
 
+/* ---------- поиск по записям (TFD-1.7) ---------- */
+
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.search__input {
+  flex: 1 1 220px;
+  min-width: 0;
+  padding: 4px var(--space-2);
+  font: var(--type-button);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: var(--color-text);
+}
+
+.search__count {
+  margin: 0 0 0 auto;
+  font: var(--type-date);
+  color: var(--color-text-faint);
+}
+
+/* Подсветка совпадений: тёплый «normal»-фон, читаемый на #f6f6f6. */
+.search__hit {
+  padding: 0 1px;
+  border-radius: 2px;
+  background: #fdf4dd;
+  color: inherit;
+}
+
 .mood {
   display: flex;
   gap: var(--space-2);

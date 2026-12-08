@@ -1,3 +1,4 @@
+import { entryMatchesQuery, normalizeQuery } from '@/entities/entry/search';
 import type { Entry, Mood } from '@/entities/entry/schema';
 
 /**
@@ -18,6 +19,12 @@ export interface EntryFilter {
   /** Пустой массив — без ограничения по настроению. */
   readonly moods: readonly MoodFilter[];
   readonly period: PeriodFilter;
+  /**
+   * Поисковый запрос по заголовку и телу (TFD-1.7). Пусто/пробелы — без поиска.
+   * Опционален: фильтр настроения и периода остаётся валидным без поиска,
+   * а пока пользователь не ввёл запрос, в объекте фильтра нет лишнего ключа.
+   */
+  readonly query?: string;
 }
 
 /** Фильтр без ограничений: «Сбросить» возвращает именно этот объект. */
@@ -36,7 +43,9 @@ export const PERIOD_LABELS: Readonly<Record<PeriodFilter, string>> = {
  * не показывать «Сбросить» на пустом фильтре.
  */
 export function isFilterActive(filter: EntryFilter): boolean {
-  return filter.moods.length > 0 || filter.period !== 'all';
+  return (
+    filter.moods.length > 0 || filter.period !== 'all' || normalizeQuery(filter.query ?? '') !== ''
+  );
 }
 
 function inPeriod(createdAt: string, period: PeriodFilter, now: Date): boolean {
@@ -62,11 +71,16 @@ export function filterEntries(
 ): readonly Entry[] {
   if (!isFilterActive(filter)) return entries;
 
+  const query = normalizeQuery(filter.query ?? '');
+
   return entries.filter((entry) => {
     if (!inPeriod(entry.createdAt, filter.period, now)) return false;
-    if (filter.moods.length === 0) return true;
 
-    const mood: MoodFilter = entry.mood ?? 'none';
-    return filter.moods.includes(mood);
+    if (filter.moods.length > 0) {
+      const mood: MoodFilter = entry.mood ?? 'none';
+      if (!filter.moods.includes(mood)) return false;
+    }
+
+    return entryMatchesQuery(entry, query);
   });
 }

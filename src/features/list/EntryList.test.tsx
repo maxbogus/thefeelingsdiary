@@ -167,6 +167,45 @@ describe('EntryList', () => {
     expect(screen.getAllByRole('button', { name: /Открыть запись/ })).toHaveLength(60);
     expect(screen.queryByRole('button', { name: /Показать ещё/ })).toBeNull();
   });
+
+  it('ввод в поиск отдаёт query в onFilterChange (TFD-1.7)', async () => {
+    const user = userEvent.setup();
+    const onFilterChange = vi.fn();
+    renderList({ entries: [makeEntry('запись')], onFilterChange });
+
+    await user.type(screen.getByRole('searchbox', { name: 'Поиск по записям' }), 'д');
+
+    expect(onFilterChange).toHaveBeenLastCalledWith(expect.objectContaining({ query: 'д' }));
+  });
+
+  it('показывает только совпадения и подсвечивает их (TFD-1.7)', () => {
+    renderList({
+      entries: [
+        makeEntry('елка', { title: 'Ёлка', text: 'зимой' }),
+        makeEntry('море', { title: 'Море', text: 'летом' }),
+      ],
+      filter: { moods: [], period: 'all', query: 'елка' },
+    });
+
+    expect(screen.queryByText('Море')).toBeNull();
+    expect(screen.getByText('Ёлка').tagName).toBe('MARK');
+    expect(screen.getByText('Найдено: 1')).toBeVisible();
+  });
+
+  it('объясняет пустой результат поиска и даёт сбросить (TFD-1.7)', async () => {
+    const user = userEvent.setup();
+    const onFilterChange = vi.fn();
+    renderList({
+      entries: [makeEntry('море', { title: 'Море' })],
+      filter: { moods: [], period: 'all', query: 'елка' },
+      onFilterChange,
+    });
+
+    expect(screen.getByText(/Ничего не найдено по запросу/)).toBeVisible();
+
+    await user.click(screen.getByRole('button', { name: 'Сбросить поиск' }));
+    expect(onFilterChange).toHaveBeenCalledWith(EMPTY_FILTER);
+  });
 });
 
 describe('preview / formatDate', () => {

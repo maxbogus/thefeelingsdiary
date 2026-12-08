@@ -122,3 +122,38 @@ describe('filterEntries', () => {
     expect(filtered.map((entry) => entry.id)).toEqual(['dec-good']);
   });
 });
+
+describe('filterEntries — поиск (TFD-1.7)', () => {
+  const entries = [
+    makeEntry('елка', { title: 'Ёлка', text: '' }),
+    makeEntry('день', { title: 'Что-то', text: 'хороший день' }),
+    makeEntry('пусто', { title: 'Ничего', text: 'никак' }),
+  ];
+
+  it('находит по заголовку и телу без учёта регистра и «ё/е»', () => {
+    expect(
+      filterEntries(entries, { moods: [], period: 'all', query: 'елка' }).map((entry) => entry.id),
+    ).toEqual(['елка']);
+    expect(
+      filterEntries(entries, { moods: [], period: 'all', query: 'ДЕНЬ' }).map((entry) => entry.id),
+    ).toEqual(['день']);
+  });
+
+  it('query входит в isFilterActive, пробелы — нет', () => {
+    expect(isFilterActive({ moods: [], period: 'all', query: '   ' })).toBe(false);
+    expect(isFilterActive({ moods: [], period: 'all', query: 'день' })).toBe(true);
+  });
+
+  it('поиск и настроение применяются вместе', () => {
+    const mixed = [
+      makeEntry('good-day', { mood: 'good', text: 'день' }),
+      makeEntry('bad-day', { mood: 'terrible', text: 'день' }),
+    ];
+
+    expect(
+      filterEntries(mixed, { moods: ['good'], period: 'all', query: 'день' }).map(
+        (entry) => entry.id,
+      ),
+    ).toEqual(['good-day']);
+  });
+});

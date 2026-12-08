@@ -38,8 +38,9 @@ export function useInfiniteFeed(
 
   // Сброс окна — только при смене фильтра. Автосейв меняет идентичность
   // `entries` на каждом сохранении: если сбрасывать и по нему, список будет
-  // «схлопываться» в первые 50 строк, пока пользователь печатает.
-  const filterKey = `${filter.period}:${filter.moods.join(',')}`;
+  // «схлопываться» в первые 50 строк, пока пользователь печатает. Запрос входит
+  // в ключ, чтобы новое окно считалось от начала нового результата (TFD-1.7).
+  const filterKey = `${filter.period}:${filter.moods.join(',')}:${filter.query ?? ''}`;
   useEffect(() => {
     setLimit(PAGE_SIZE);
   }, [filterKey]);
