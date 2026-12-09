@@ -186,3 +186,22 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
   документов, актуальный статус (поиск + JSON-бэкап готовы).
 - `NOTICE`: явно указано, что код — MIT, сторонние — под своими лицензиями.
 - Владелец подтвердил права на бренд/логотипы (решение от 2026-12-09).
+
+## Итерация: приватность и CSP (2026-12-09, TFD-1.9)
+
+- `vite.config.ts`: плагин `tfd-csp-meta` (`apply: 'build'`) инжектит CSP-meta
+  в `dist/index.html` **только в сборке** — в dev строгий `script-src 'self'`
+  сломал бы React Refresh и HMR (`ws://`). Директивы: `default-src 'self'`,
+  `script-src 'self' 'wasm-unsafe-eval'`, `connect-src 'self'`,
+  `img-src 'self' data:`, `style-src 'self' 'unsafe-inline'`, `base-uri 'self'`,
+  `form-action 'self'` (ADR-003 §CSP). Vite сериализует `'` как `&#39;` —
+  браузер декодирует обратно перед разбором CSP.
+- `scripts/check-privacy.mjs`: гейт `make privacy-check` — сканирует `src/`,
+  `index.html` и `dist/` на строки `metrika`/`webvisor`/`mc.yandex`, требует
+  `referrer=no-referrer` и CSP в собранном `index.html`. Включён в `make check`
+  и `make ci-critical` (в `ci-critical` dist проверяется, только если собран).
+- Аналитика/Webvisor, локальные шрифты и `referrer` закрыты ранее (`TFD-1.17`);
+  здесь добавлены CSP и машинная проверка. e2e «0 cross-origin» — в `TFD-1.13`.
+- Проверено на Node 24.22: `make check` — 204 теста в 23 файлах, первый экран
+  106.6 КиБ gzip, `privacy`/`styles`/`bundle`/`assets` — зелёные;
+  `make ci-critical` — зелёный (lint/format/type).

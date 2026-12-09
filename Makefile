@@ -13,7 +13,7 @@ GITLEAKS ?= gitleaks
 
 .PHONY: help node-check install dev build preview lint lint-critical lint-fix \
         format format-check type-check test test-coverage check ci-critical \
-        secrets-scan assets-check bundle-check styles-check clean
+        secrets-scan assets-check bundle-check styles-check privacy-check clean
 
 help: ## Список целей
 	@printf "\n\033[1mthefeelingsdiary\033[0m — локальный дневник чувств\n\n"
@@ -60,9 +60,9 @@ test: ## Vitest (один прогон)
 test-coverage: ## Vitest с покрытием
 	$(YARN) test:coverage
 
-check: lint type-check test build assets-check bundle-check styles-check ## Полная локальная проверка (собирает dist)
+check: lint type-check test build assets-check bundle-check styles-check privacy-check ## Полная локальная проверка (собирает dist)
 
-ci-critical: node-check lint-critical format-check type-check styles-check ## Быстрый гейт (pre-push, < 30 с)
+ci-critical: node-check lint-critical format-check type-check styles-check privacy-check ## Быстрый гейт (pre-push, < 30 с)
 
 secrets-scan: ## gitleaks по индексированным изменениям
 	@if command -v $(GITLEAKS) >/dev/null 2>&1; then \
@@ -79,6 +79,9 @@ bundle-check: ## Бюджет первого экрана: JS ≤ 150 КиБ gzi
 
 styles-check: ## Контракт типографики/каркаса старого сайта и локальные шрифты (TFD-1.17)
 	node scripts/check-styles.mjs
+
+privacy-check: ## Приватность: 0 analytics, referrer no-referrer, CSP в сборке (TFD-1.9)
+	node scripts/check-privacy.mjs
 
 clean: ## Удалить артефакты сборки
 	rm -rf dist coverage node_modules/.vite .vite
