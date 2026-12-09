@@ -16,13 +16,12 @@
 |---|---|---|---|
 | `.husky/pre-commit`, `.husky/commit-msg`, `.husky/pre-push`, `.gitleaks.toml` | `hackathons/finance_academy` (донор `LOC-FA-01`) | собственный код владельца | структура хуков, gitleaks-гейт, проверка Conventional Commits |
 | `Makefile` (структура целей и `help`) | `career/candidate-tracker` (донор `LOC-CT-01`) | собственный код владельца | self-documenting цели, `ci-critical` |
+| `src/ml/rules/lexicon.ts`, `src/ml/rules/t0.ts` (T0-оценщик) | `telegram-chat-analysis/backend/src/core/nlp/text_markers.py` (донор `LOC-TCA-02`) | собственный код владельца | эмоциональная лексика 31/33/21 + `count_emotional_markers`; T0-формула, prior и пороги — по `docs/ADR-002` |
 
-Планируется к переносу (задачи `TFD-1.11`, `TFD-2.1`):
+Планируется к переносу (задача `TFD-2.1`):
 
 | Модуль | Источник | Лицензия |
 |---|---|---|
-| Лексикон T0 (`lexicon.py`, `signals.py`, `baseline.py`) | `neuro-slop-detector` (донор `LOC-NEURO-01`) | **MIT** |
-| Словари эмоциональной лексики и `count_emotional_markers` | `telegram-chat-analysis/backend/src/core/nlp/text_markers.py` (донор `LOC-TCA-02`) | собственный код владельца |
 | Манифест весов и sha256-провенанс | `hackathons/product_factory` (донор `LOC-PF-01`) | собственный код владельца |
 
 ## 2. Модели
