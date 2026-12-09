@@ -150,3 +150,39 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
 7. Типографика — контракт: `make styles-check` (шкала legacy 1:1 + локальные
    woff2, 0 сторонних origin). Числа меняются только вместе с гейтом и
    `docs/SPEC.md` §5.1.
+
+## Итерация: каркас с «ушами» (2026-12-09, TFD-1.36)
+
+- `.shell` — flex-обёртка с растягивающимися `.shell__ear`; контент в
+  `.shell__content` (`--content-max: 1180px`), центрируется и не расползается.
+- Скролл только вертикальный и только внутри панелей: `.list` — панель, а
+  скролл — в `.list__scroll` (он же `scrollRoot` для липких заголовков и
+  `useInfiniteFeed`); поиск и фильтры висят над лентой и не скроллятся.
+  `.prose` — скролл текста; шапка/заголовок/настроение/тулбар фиксированы.
+- `App.tsx`: `data-layout="split"`, `scrollRoot` теперь `.list__scroll`
+  (`listRef`), переход список↔редактор через `data-screen` + History API
+  сохранён.
+- Проверено на Node 24.22: `yarn test` — 191, `tsc --noEmit`, `eslint`,
+  `format:check`, `build` (первый экран 106.2 КиБ gzip), `bundle-check`,
+  `assets-check`, `styles-check` — зелёные.
+
+## Итерация: JSON-бэкап и живой счётчик (2026-12-09, TFD-1.8a)
+
+- `features/backup/export.ts`: `buildDiaryExport`/`serializeDiaryExport` (полный
+  дамп с `schemaVersion` и `exportedAt`), `exportFileName` (дата в имени),
+  `downloadTextFile`/`downloadDiaryJson` (Blob + `<a download>`).
+- Футер: кнопка «Сохранить копию» скачивает полный JSON — текст «Сохраните
+  копию» перестал быть заглушкой; счётчик «Занято …» пересчитывается после
+  изменения записей и на `focus`/`visibilitychange`.
+- Проверено на Node 24.22: `make check` — 196 тестов в 22 файлах, первый экран
+  106.5 КиБ gzip, bundle/assets/styles — зелёные.
+
+## Итерация: open source (2026-12-09, TFD-1.37)
+
+- `LICENSE` — MIT © 2026 Maxim Boguslavskiy; код проекта открыт.
+- `package.json`: `license: MIT`, `author`, `homepage`, `repository`
+  (`github.com/maxbogus/thefeelingsdiary`), `bugs`, `keywords`, версия `0.1.0`.
+- README: бейдж MIT, секция «Лицензия», строки `LICENSE`/`NOTICE` в таблице
+  документов, актуальный статус (поиск + JSON-бэкап готовы).
+- `NOTICE`: явно указано, что код — MIT, сторонние — под своими лицензиями.
+- Владелец подтвердил права на бренд/логотипы (решение от 2026-12-09).

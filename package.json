@@ -1,9 +1,28 @@
 {
   "name": "thefeelingsdiary",
   "private": true,
-  "version": "0.0.0",
+  "version": "0.1.0",
   "type": "module",
   "description": "Анонимный дневник чувств: данные и ML остаются в браузере",
+  "license": "MIT",
+  "author": "Maxim Boguslavskiy",
+  "homepage": "https://github.com/maxbogus/thefeelingsdiary",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/maxbogus/thefeelingsdiary.git"
+  },
+  "bugs": {
+    "url": "https://github.com/maxbogus/thefeelingsdiary/issues"
+  },
+  "keywords": [
+    "diary",
+    "mood",
+    "privacy",
+    "offline",
+    "indexeddb",
+    "tiptap",
+    "on-device-ml"
+  ],
   "packageManager": "yarn@4.19.0",
   "engines": {
     "node": ">=24 <25",
