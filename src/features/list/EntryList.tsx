@@ -25,8 +25,10 @@ export interface EntryListProps {
   readonly onFilterChange: (filter: EntryFilter) => void;
   readonly onSelect: (id: string) => void;
   readonly onDelete: (id: string) => void;
-  /** Скроллер ленты: на мобильном это `.shell`, на десктопе — окно. */
+  /** Скроллер ленты: окно `.list__scroll` (свой вертикальный скролл). */
   readonly scrollRoot?: HTMLElement | null;
+  /** Отдаёт `.list__scroll` наружу: он же scrollRoot для позиции и инфинити-скролла. */
+  readonly listRef?: (element: HTMLElement | null) => void;
 }
 
 function titleOf(entry: Entry): string {
@@ -127,6 +129,7 @@ export function EntryList({
   onSelect,
   onDelete,
   scrollRoot = null,
+  listRef,
 }: EntryListProps): ReactElement {
   const { feed, hasMore, loadMore, sentinelRef, revealEntry } = useInfiniteFeed(
     entries,
@@ -146,84 +149,90 @@ export function EntryList({
 
   return (
     <section className="list" aria-label="Записи">
-      <SearchBox
-        value={query}
-        onChange={(value) => {
-          onFilterChange({ ...filter, query: value });
-        }}
-        resultCount={feed.total}
-      />
+      {/* Поиск и фильтры висят над лентой и не скроллятся: сам скролл живёт
+          в `.list__scroll`, поэтому шапка списка остаётся на месте. */}
+      <div className="list__tools">
+        <SearchBox
+          value={query}
+          onChange={(value) => {
+            onFilterChange({ ...filter, query: value });
+          }}
+          resultCount={feed.total}
+        />
 
-      <ListFilters
-        filter={filter}
-        onChange={onFilterChange}
-        shown={feed.shown}
-        total={feed.total}
-      />
+        <ListFilters
+          filter={filter}
+          onChange={onFilterChange}
+          shown={feed.shown}
+          total={feed.total}
+        />
+      </div>
 
-      {entries.length === 0 ? (
-        <p className="empty">Записей пока нет. Нажмите «+» в шапке, чтобы создать первую.</p>
-      ) : nothingMatched ? (
-        <p className="empty">
-          {normalizedQuery !== ''
-            ? `Ничего не найдено по запросу «${query.trim()}».`
-            : 'Под фильтр ничего не подошло.'}{' '}
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              onFilterChange(EMPTY_FILTER);
-            }}
-          >
-            {normalizedQuery !== '' ? 'Сбросить поиск' : 'Сбросить фильтр'}
-          </button>
-        </p>
-      ) : (
-        <>
-          {feed.months.map((month) => (
-            <section key={month.key} className="month">
-              <h2 className="month__title">
-                {month.label}
-                <span className="month__count">{month.total}</span>
-              </h2>
-              {month.days.map((day) => (
-                <div key={day.key} className="day">
-                  <h3 className="day__title">
-                    {day.label}
-                    <span className="day__count">{day.entries.length}</span>
-                  </h3>
-                  <ul className="month__entries">
-                    {day.entries.map((entry) => (
-                      <EntryRow
-                        key={entry.id}
-                        entry={entry}
-                        selected={entry.id === selectedId}
-                        query={normalizedQuery}
-                        onSelect={onSelect}
-                        onDelete={onDelete}
-                      />
-                    ))}
-                  </ul>
-                </div>
-              ))}
-            </section>
-          ))}
+      <div className="list__scroll" ref={listRef}>
+        {entries.length === 0 ? (
+          <p className="empty">Записей пока нет. Нажмите «+» в шапке, чтобы создать первую.</p>
+        ) : nothingMatched ? (
+          <p className="empty">
+            {normalizedQuery !== ''
+              ? `Ничего не найдено по запросу «${query.trim()}».`
+              : 'Под фильтр ничего не подошло.'}{' '}
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                onFilterChange(EMPTY_FILTER);
+              }}
+            >
+              {normalizedQuery !== '' ? 'Сбросить поиск' : 'Сбросить фильтр'}
+            </button>
+          </p>
+        ) : (
+          <>
+            {feed.months.map((month) => (
+              <section key={month.key} className="month">
+                <h2 className="month__title">
+                  {month.label}
+                  <span className="month__count">{month.total}</span>
+                </h2>
+                {month.days.map((day) => (
+                  <div key={day.key} className="day">
+                    <h3 className="day__title">
+                      {day.label}
+                      <span className="day__count">{day.entries.length}</span>
+                    </h3>
+                    <ul className="month__entries">
+                      {day.entries.map((entry) => (
+                        <EntryRow
+                          key={entry.id}
+                          entry={entry}
+                          selected={entry.id === selectedId}
+                          query={normalizedQuery}
+                          onSelect={onSelect}
+                          onDelete={onDelete}
+                        />
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </section>
+            ))}
 
-          {hasMore ? (
-            <div className="list__more">
-              {/* Сентинел — настоящая кнопка: работает без IntersectionObserver. */}
-              <button
-                ref={sentinelRef}
-                type="button"
-                className="button button--ghost"
-                onClick={loadMore}
-              >
-                Показать ещё {Math.min(PAGE_SIZE, feed.total - feed.shown)}
-              </button>
-            </div>
-          ) : null}
-        </>
-      )}
+            {hasMore ? (
+              <div className="list__more">
+                {/* Сентинел — настоящая кнопка: работает без IntersectionObserver. */}
+                <button
+                  ref={sentinelRef}
+                  type="button"
+                  className="button button--ghost"
+                  onClick={loadMore}
+                >
+                  Показать ещё {Math.min(PAGE_SIZE, feed.total - feed.shown)}
+                </button>
+              </div>
+            ) : null}
+          </>
+        )}
+      </div>
     </section>
   );
 }

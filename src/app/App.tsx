@@ -25,6 +25,7 @@ import {
   requestPersistence,
   type QuotaEstimate,
 } from '@/storage/quota';
+import { downloadDiaryJson } from '@/features/backup/export';
 import './styles/app.css';
 
 /**
@@ -69,8 +70,8 @@ export function App(): ReactElement {
   const dbRef = useRef<IDBPDatabase<TfdDatabase> | null>(null);
   const repoRef = useRef<EntriesRepo | null>(null);
   const cancellationRef = useRef<boolean>(false);
-  // Скроллер ленты: на мобильном это `.shell` — от него зависят и липкие
-  // заголовки дат, и сентинел инфинити-скролла (TFD-1.33).
+  // Скроллер ленты: окно `.list__scroll` (поиск и фильтры висят над ним) —
+  // от него зависят и липкие заголовки дат, и сентинел инфинити-скролла.
   const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
   const savedScroll = useRef(0);
 
@@ -122,6 +123,29 @@ export function App(): ReactElement {
       cancellationRef.current = true;
     };
   }, [init]);
+
+  // Счётчик места — не стартовый снимок: обновляем после любого изменения
+  // записей и при возврате к вкладке, чтобы «Занято …» не выглядело заглушкой.
+  useEffect(() => {
+    if (stage !== 'diary') return undefined;
+    let cancelled = false;
+    const refresh = (): void => {
+      void describeStorage().then((next) => {
+        if (!cancelled) setEstimate(next);
+      });
+    };
+    refresh();
+    window.addEventListener('focus', refresh);
+    const onVisibility = (): void => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [entries, stage]);
 
   // Мобильная история (TFD-1.33): системная «назад» должна закрывать запись,
   // а не приложение. Состояние записи не растёт: pushState только на переходе
@@ -224,7 +248,7 @@ export function App(): ReactElement {
    * Тап по настроению: если запись открыта — это её настроение (иначе выбор
    * оставался невидимым и плодил пустые копии), если нет — создаём запись (US-3).
    */
-  const handleQuickMood = (mood: Mood): void => {
+  const handleQuickMood = (mood: Mood | null): void => {
     if (selected !== null) {
       void saveEntry(selected.id, { mood });
       return;
@@ -280,62 +304,71 @@ export function App(): ReactElement {
         </div>
       </header>
 
-      <main className="shell" ref={setScrollRoot}>
-        {notice !== null ? (
-          <p className="banner banner--ok" role="status">
-            {notice}
-          </p>
-        ) : null}
-        {error !== null ? (
-          <p className="banner banner--error" role="alert">
-            {error}
-          </p>
-        ) : null}
+      <main className="shell">
+        <div className="shell__ear" aria-hidden="true" />
+        <div className="shell__content">
+          {notice !== null ? (
+            <p className="banner banner--ok" role="status">
+              {notice}
+            </p>
+          ) : null}
+          {error !== null ? (
+            <p className="banner banner--error" role="alert">
+              {error}
+            </p>
+          ) : null}
 
-        <div className="shell__body" data-screen={selected === null ? 'list' : 'editor'}>
-          <EntryList
-            entries={entries}
-            selectedId={selectedId}
-            filter={filter}
-            onFilterChange={setFilter}
-            onSelect={handleSelect}
-            scrollRoot={scrollRoot}
-            onDelete={(id) => {
-              void removeEntry(id);
-            }}
-          />
+          <div
+            className="shell__body"
+            data-layout="split"
+            data-screen={selected === null ? 'list' : 'editor'}
+          >
+            <EntryList
+              entries={entries}
+              selectedId={selectedId}
+              filter={filter}
+              onFilterChange={setFilter}
+              onSelect={handleSelect}
+              scrollRoot={scrollRoot}
+              listRef={setScrollRoot}
+              onDelete={(id) => {
+                void removeEntry(id);
+              }}
+            />
 
-          <div className="shell__editor">
-            {selected === null ? (
-              <>
-                {/* Настроение — первый шаг создания: отсюда запись появляется
+            <div className="shell__editor">
+              {selected === null ? (
+                <>
+                  {/* Настроение — первый шаг создания: отсюда запись появляется
                     одним касанием (US-3). Блок живёт у редактора, а не в списке. */}
-                <div className="quick">
-                  <p className="quick__label">Отметить настроение одним касанием</p>
-                  <MoodPicker value={null} onChange={handleQuickMood} />
-                  <p className="quick__hint">
-                    Записи хранятся на этом устройстве и никуда не отправляются.
-                  </p>
-                </div>
-                <p className="empty">Выберите запись слева или создайте новую.</p>
-              </>
-            ) : (
-              <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
-                <EntryEditor
-                  key={selected.id}
-                  entry={selected}
-                  onSave={(patch) => {
-                    void saveEntry(selected.id, patch);
-                  }}
-                  onClose={handleClose}
-                  onDelete={() => {
-                    void removeEntry(selected.id);
-                  }}
-                />
-              </Suspense>
-            )}
+                  <div className="quick">
+                    <p className="quick__label">Отметить настроение одним касанием</p>
+                    <MoodPicker value={null} onChange={handleQuickMood} />
+                    <p className="quick__hint">
+                      Записи хранятся на этом устройстве и никуда не отправляются.
+                    </p>
+                  </div>
+                  <p className="empty">Выберите запись слева или создайте новую.</p>
+                </>
+              ) : (
+                <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
+                  <EntryEditor
+                    key={selected.id}
+                    entry={selected}
+                    onSave={(patch) => {
+                      void saveEntry(selected.id, patch);
+                    }}
+                    onClose={handleClose}
+                    onDelete={() => {
+                      void removeEntry(selected.id);
+                    }}
+                  />
+                </Suspense>
+              )}
+            </div>
           </div>
         </div>
+        <div className="shell__ear" aria-hidden="true" />
 
         {/* После удаления: тост вместо модального confirm (TFD-1.22). */}
         {lastDeleted === null ? null : (
@@ -370,6 +403,16 @@ export function App(): ReactElement {
               : 'Дневник хранится на этом устройстве. Сохраните копию — браузер может удалить данные'}
             {estimate?.usage == null ? '' : ` · Занято ${formatBytes(estimate.usage)}`}
           </p>
+          <button
+            type="button"
+            className="link app-footer__export"
+            title="Сохранить копию дневника в JSON"
+            onClick={() => {
+              downloadDiaryJson(entries);
+            }}
+          >
+            Сохранить копию
+          </button>
         </div>
 
         {/* Legacy `.footerSecondRow`: #F6F6F6, ссылки 32×32 по краям. */}

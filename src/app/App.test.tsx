@@ -48,6 +48,19 @@ describe('App', () => {
     expect(entries[0]?.text).toBe('');
   });
 
+  it('создаёт запись без настроения из быстрого пикера (US-3)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    await user.click(screen.getByRole('button', { name: 'Без настроения' }));
+
+    expect(await screen.findByText('Без названия')).toBeVisible();
+    const { entries } = useDiary.getState();
+    expect(entries).toHaveLength(1);
+    expect(entries[0]?.mood).toBeNull();
+  });
+
   it('не запускает миграцию, когда старых записей нет', async () => {
     render(<App />);
 
@@ -83,6 +96,13 @@ describe('App', () => {
     const alpha = screen.getByRole('link', { name: 'Alpha Function' });
     expect(alpha).toHaveAttribute('href', 'https://alpha-function.ru/');
     expect(alpha.querySelector('img')).toHaveAttribute('alt', 'Alpha Function');
+  });
+
+  it('даёт сохранить копию дневника из футера (US-6, TFD-1.8a)', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    expect(screen.getByRole('button', { name: 'Сохранить копию' })).toBeVisible();
   });
 
   it('применяет настроение к открытой записи, а не создаёт дубль (TFD-1.20)', async () => {
@@ -154,6 +174,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
     expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'list');
+    expect(document.querySelector('.shell__body')).toHaveAttribute('data-layout', 'split');
 
     await user.click(screen.getByRole('button', { name: 'Новая запись' }));
     await screen.findByText('Без названия');

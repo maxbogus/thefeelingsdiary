@@ -41,6 +41,7 @@
   /* Высоты липких заголовков дат (TFD-1.30): месяц = padding 16×2 + 24 line-height. */
   --size-month-header: 56px;
   --size-day-header: 32px;
+  --content-max: 1180px;
   --shadow-fab: 0 0 2px 2px #000000;
   --shadow-modal: 0 4px 16px rgba(0, 0, 0, 0.2), 0 2px 4px rgba(0, 0, 0, 0.1);
 

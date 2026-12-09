@@ -265,7 +265,7 @@ export function EntryEditor({ entry, onSave, onClose, onDelete }: EntryEditorPro
           ↷
         </button>
       </div>
-      <EditorContent editor={editor} />
+      <EditorContent editor={editor} className="editor__content" />
     </section>
   );
 }

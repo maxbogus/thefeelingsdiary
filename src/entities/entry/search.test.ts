@@ -49,6 +49,13 @@ describe('entryMatchesQuery', () => {
   it('не находит отсутствующее слово', () => {
     expect(entryMatchesQuery(makeEntry({ title: 'привет', text: 'мир' }), 'звезда')).toBe(false);
   });
+
+  it('полностью пустая запись (без названия и текста) не находится по непустому запросу', () => {
+    const empty = makeEntry({ title: '', text: '' });
+
+    expect(entryMatchesQuery(empty, 'слово')).toBe(false);
+    expect(entryMatchesQuery(empty, '')).toBe(true);
+  });
 });
 
 describe('highlightSegments', () => {

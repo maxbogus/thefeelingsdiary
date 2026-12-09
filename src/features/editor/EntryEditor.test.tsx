@@ -88,6 +88,22 @@ describe('EntryEditor', () => {
     expect(screen.getByRole('button', { name: 'Плохо' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('снимает настроение повторным тапом по активному чипу', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(
+      <EntryEditor entry={makeEntry()} onSave={onSave} onClose={vi.fn()} onDelete={vi.fn()} />,
+    );
+
+    // makeEntry() заводит mood: 'normal' — тап по «Нормально» должен снять выбор.
+    await user.click(screen.getByRole('button', { name: 'Нормально' }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledTimes(1);
+    }, AUTOSAVE_WAIT);
+    expect(onSave.mock.calls[0]?.[0]).toEqual({ mood: null });
+  });
+
   it('закрывает редактор по кнопке «К списку»', async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();

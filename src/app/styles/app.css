@@ -73,33 +73,73 @@
   outline-offset: 2px;
 }
 
+/* Каркас-обёртка с «ушами»: они растягиваются, контент центрируется и не
+   расползается по ширине. Скролл живёт только внутри панелей. */
 .shell {
   width: 100%;
-  max-width: 1180px;
-  margin: 0 auto;
-  padding: var(--space-3);
-  padding-bottom: var(--space-4);
-  display: flex;
   flex: 1;
-  flex-direction: column;
-  gap: var(--space-3);
   min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+  display: flex;
+  justify-content: center;
+  overflow: hidden;
 }
 
+/* «Ухо»: съедает лишнюю ширину, чтобы контент остался по центру. */
+.shell__ear {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
+.shell__content {
+  flex: 0 1 var(--content-max);
+  max-width: var(--content-max);
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  padding-bottom: var(--space-4);
+  overflow: hidden;
+}
+
+/* Контент: многоколоночный (`split`/`triple`) и одноколоночный (`single`).
+   Колонки тянутся на всю высоту, скролл — у самих панелей. */
 .shell__body {
+  flex: 1 1 auto;
+  min-height: 0;
   display: grid;
   gap: var(--space-4);
-  align-items: start;
+  align-items: stretch;
   grid-template-columns: minmax(280px, 420px) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.shell__body[data-layout='triple'] {
+  grid-template-columns: minmax(240px, 320px) minmax(0, 1fr) minmax(220px, 300px);
+}
+
+.shell__body[data-layout='single'] {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* В одноколоночном режиме экран выбирает `data-screen`, а не ширина окна. */
+.shell__body[data-layout='single'][data-screen='editor'] .list {
+  display: none;
+}
+
+.shell__body[data-layout='single'][data-screen='list'] .shell__editor {
+  display: none;
 }
 
 .shell__editor {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
-  min-height: 320px;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
 }
 
 /* Legacy `.footerContainer`: колонка из двух полос. */
@@ -113,12 +153,16 @@
 /* Legacy `.footerFirstRow`: статус справа, padding-bottom 8. */
 .app-footer__row {
   display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   justify-content: flex-end;
+  gap: var(--space-3);
   padding: 0 var(--space-3) var(--space-2);
 }
 
 .app-footer__status {
   margin: 0;
+  min-width: 0;
   font: var(--type-date);
   color: var(--color-text-muted);
   text-align: right;
@@ -282,6 +326,32 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Поиск и фильтры — шапка списка: не скроллятся, висят над лентой.
+   Скролл живёт в `.list__scroll`, поэтому шапка остаётся на месте. */
+.list__tools {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Единственный вертикальный скроллер ленты: записи едут под липкими
+   заголовками месяца/дня, а поиск с фильтрами остаются сверху. */
+.list__scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
 }
 
 .quick {
@@ -413,46 +483,10 @@
 }
 
 .mood {
+  flex: 0 0 auto;
   display: flex;
   gap: var(--space-2);
   flex-wrap: wrap;
-}
-
-.mood__button {
-  font: var(--type-button);
-  padding: 6px var(--space-3);
-  border-radius: 999px;
-  border: 1px solid var(--color-border);
-  background: #ffffff;
-  color: var(--color-text);
-  cursor: pointer;
-}
-
-.mood__button[aria-pressed='true'] {
-  border-color: currentColor;
-  box-shadow: inset 0 0 0 2px currentColor;
-  font-weight: 700;
-}
-
-/* Выбранное настроение должно читаться без приглядывания (TFD-1.25). */
-.mood__button[aria-pressed='true']::after {
-  content: '✓';
-  margin-left: 6px;
-}
-
-.mood__button--good {
-  color: #4f7a00;
-  background: #f1fadf;
-}
-
-.mood__button--normal {
-  color: #8a6a00;
-  background: #fdf4dd;
-}
-
-.mood__button--terrible {
-  color: #a3312a;
-  background: #fee9e7;
 }
 
 .month {
@@ -625,13 +659,18 @@
 /* ---------- редактор ---------- */
 
 .editor {
+  flex: 1 1 auto;
   display: flex;
   flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   background: var(--color-bg);
 }
 
 /* Legacy `.headerRow`: полоса #F6F6F6. */
 .editor__header {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -660,12 +699,15 @@
   color: #8a6a00;
 }
 
-/* Legacy `.mainRow input`: 20/28 Roboto 500, ls .15, placeholder opacity .3. */
+/* Legacy `.mainRow input`: 20/28 Roboto 500, ls .15, placeholder opacity .3.
+   Ширина ограничена колонкой (ширина − поля), а не `35vw`, иначе заголовок
+   растягивал разметку вбок. */
 .editor__title {
+  flex: 0 0 auto;
+  width: calc(100% - 40px);
   height: 28px;
   margin: 20px;
-  min-width: 35vw;
-  max-width: calc(100% - 40px);
+  min-width: 0;
   border: 0;
   font: var(--type-field);
   letter-spacing: var(--tracking-ui);
@@ -682,6 +724,7 @@
 }
 
 .toolbar {
+  flex: 0 0 auto;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -721,10 +764,22 @@
   color: var(--color-text);
 }
 
+/* Обёртка TipTap: фиксированная область, скроллится только текст. */
+.editor__content {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+
 .prose {
-  min-height: 220px;
+  flex: 1 1 auto;
+  min-height: 0;
   padding: var(--space-3);
   outline: none;
+  overflow-y: auto;
   font: var(--type-body);
   color: var(--color-text);
 }
@@ -870,10 +925,10 @@
 }
 
 @media (max-width: 860px) {
-  /* Каркас на 100dvh и прибитый футер заданы базово; на мобильном только
-     уплотняем отступы. Скроллер — .shell, поэтому липкие заголовки дат и
-     сентинел инфинити-скролла считают top/root от него. */
-  .shell {
+  /* Каркас на 100dvh и прибитый футер заданы базово; на мобильном каркас
+     становится одноколоночным, экран выбирает `data-screen`. Скроллер —
+     `.list`, поэтому липкие заголовки дат и сентинел считают top/root от него. */
+  .shell__content {
     padding: var(--space-2);
     padding-bottom: var(--space-3);
   }
@@ -891,10 +946,6 @@
     display: none;
   }
 
-  .editor__title {
-    min-width: 0;
-  }
-
   .month:first-of-type .month__title {
     margin-top: 0;
   }
@@ -906,15 +957,26 @@
 
 @media print {
   /* Печать PDF (TFD-1.8) обязана видеть весь документ, а не один экран
-     скроллера; шапка, фильтры и футер в бумагу не идут. */
-  .app {
+     скроллера; шапка, фильтры и футер в бумагу не идут. Каркас с «ушами»
+     разворачиваем в обычный поток, чтобы ничего не обрезалось. */
+  .app,
+  .shell,
+  .shell__content,
+  .shell__body,
+  .list,
+  .list__scroll,
+  .editor,
+  .editor__content,
+  .prose {
     display: block;
     height: auto;
-    min-height: 0;
+    max-width: none;
+    max-height: none;
+    overflow: visible;
   }
 
-  .shell {
-    overflow: visible;
+  .shell__ear {
+    display: none;
   }
 
   .app-bar,
