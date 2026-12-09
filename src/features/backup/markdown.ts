@@ -1,0 +1,59 @@
+import type { Entry } from '@/entities/entry/schema';
+import { groupByMonth } from '@/entities/entry/group';
+import { downloadTextFile } from '@/features/backup/export';
+import { formatDate } from '@/features/list/entry-format';
+import { MOOD_LABELS } from '@/features/mood/moods';
+
+/**
+ * Markdown-экспорт дневника (TFD-1.8).
+ *
+ * Группировка повторяет ленту: месяц (`## Декабрь 2026`) → день
+ * (`### 09.12.2026`) → записи. Это человекочитаемая копия рядом с JSON:
+ * JSON — для точного восстановления, Markdown — чтобы прочитать в любом
+ * редакторе и закоммитить в git.
+ */
+
+/** Имя файла: `thefeelingsdiary-YYYY-MM-DD.md` (UTC-дата, как у JSON). */
+export function markdownFileName(now: Date = new Date()): string {
+  return `thefeelingsdiary-${now.toISOString().slice(0, 10)}.md`;
+}
+
+/** Собирает Markdown из записей (новые сверху, как в ленте). */
+export function buildDiaryMarkdown(
+  entries: readonly Entry[],
+  exportedAt: Date = new Date(),
+): string {
+  const lines: string[] = [
+    '# The Feelings Diary',
+    '',
+    `_Экспортировано: ${formatDate(exportedAt.toISOString())}_`,
+    '',
+  ];
+
+  for (const month of groupByMonth(entries)) {
+    lines.push(`## ${month.label}`, '');
+    let currentDay = '';
+    for (const entry of month.entries) {
+      const day = formatDate(entry.createdAt);
+      if (day !== currentDay) {
+        lines.push(`### ${day}`, '');
+        currentDay = day;
+      }
+
+      const heading = entry.title.trim() === '' ? 'Без названия' : entry.title.trim();
+      lines.push(`**${heading}**`, '');
+      if (entry.mood !== null) lines.push(`_Настроение: ${MOOD_LABELS[entry.mood]}_`, '');
+
+      const text = entry.text.trim();
+      if (text !== '') lines.push(text, '');
+      lines.push('---', '');
+    }
+  }
+
+  return `${lines.join('\n').trimEnd()}\n`;
+}
+
+/** Скачивает Markdown-копию дневника. */
+export function downloadDiaryMarkdown(entries: readonly Entry[]): void {
+  downloadTextFile(markdownFileName(), buildDiaryMarkdown(entries), 'text/markdown;charset=utf-8');
+}

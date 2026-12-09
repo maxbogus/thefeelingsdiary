@@ -160,6 +160,16 @@
   padding: 0 var(--space-3) var(--space-2);
 }
 
+/* Действия бэкапа (TFD-1.8): Markdown, печать PDF, импорт JSON. */
+.app-footer__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: 0 var(--space-3) var(--space-2);
+}
+
 .app-footer__status {
   margin: 0;
   min-width: 0;

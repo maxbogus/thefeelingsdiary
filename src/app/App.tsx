@@ -26,6 +26,8 @@ import {
   type QuotaEstimate,
 } from '@/storage/quota';
 import { downloadDiaryJson } from '@/features/backup/export';
+import { importDiary, parseDiaryImport } from '@/features/backup/import';
+import { downloadDiaryMarkdown } from '@/features/backup/markdown';
 import './styles/app.css';
 
 /**
@@ -54,6 +56,7 @@ export function App(): ReactElement {
   const filter = useDiary((state) => state.filter);
   const setFilter = useDiary((state) => state.setFilter);
   const init = useDiary((state) => state.init);
+  const refresh = useDiary((state) => state.refresh);
   const select = useDiary((state) => state.select);
   const createEntry = useDiary((state) => state.createEntry);
   const saveEntry = useDiary((state) => state.saveEntry);
@@ -74,6 +77,7 @@ export function App(): ReactElement {
   // от него зависят и липкие заголовки дат, и сентинел инфинити-скролла.
   const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
   const savedScroll = useRef(0);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     cancellationRef.current = false;
@@ -271,6 +275,42 @@ export function App(): ReactElement {
     });
   };
 
+  /** Бэкап в Markdown (TFD-1.8): человекочитаемая копия рядом с JSON. */
+  const handleExportMarkdown = (): void => {
+    downloadDiaryMarkdown(entries);
+  };
+
+  /** Печать в PDF штатным диалогом; вёрстку для бумаги готовит `@media print`. */
+  const handlePrint = (): void => {
+    window.print();
+  };
+
+  /** Импорт JSON-копии (TFD-1.8): валидация схемы и отчёт о конфликтах. */
+  const handleImportFile = async (file: File | undefined): Promise<void> => {
+    if (file === undefined) return;
+    const repo = repoRef.current;
+    if (repo === null) {
+      setNotice('Дневник ещё не готов к импорту.');
+      return;
+    }
+
+    const text = await file.text();
+    const parsed = parseDiaryImport(text);
+    if (!parsed.ok) {
+      setNotice(`Импорт не выполнен: ${parsed.errors.slice(0, 3).join('; ')}`);
+      return;
+    }
+
+    const existing = new Set(entries.map((entry) => entry.id));
+    const report = await importDiary(repo, parsed.entries, existing);
+    await refresh();
+
+    const parts = [`добавлено ${String(report.imported)} из ${String(report.total)}`];
+    if (report.skipped > 0) parts.push(`дублей ${String(report.skipped)}`);
+    if (report.invalid > 0) parts.push(`ошибок ${String(report.invalid)}`);
+    setNotice(`Импорт: ${parts.join(', ')}.`);
+  };
+
   return (
     <div className="app">
       {/* Шапка старого сайта: 56px, #F6F6F6, «Feelings diary» 20/24 Nunito 800. */}
@@ -413,6 +453,35 @@ export function App(): ReactElement {
           >
             Сохранить копию
           </button>
+        </div>
+
+        {/* Действия бэкапа: Markdown, печать PDF (@media print), импорт JSON (TFD-1.8). */}
+        <div className="app-footer__actions">
+          <button type="button" className="link" onClick={handleExportMarkdown}>
+            Скачать Markdown
+          </button>
+          <button type="button" className="link" onClick={handlePrint}>
+            Печать в PDF
+          </button>
+          <button
+            type="button"
+            className="link"
+            onClick={() => {
+              fileInputRef.current?.click();
+            }}
+          >
+            Импорт JSON
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(event) => {
+              void handleImportFile(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
         </div>
 
         {/* Legacy `.footerSecondRow`: #F6F6F6, ссылки 32×32 по краям. */}

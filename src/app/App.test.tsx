@@ -105,6 +105,15 @@ describe('App', () => {
     expect(screen.getByRole('button', { name: 'Сохранить копию' })).toBeVisible();
   });
 
+  it('показывает действия бэкапа: Markdown, печать PDF и импорт JSON (TFD-1.8)', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    expect(screen.getByRole('button', { name: 'Скачать Markdown' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Печать в PDF' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Импорт JSON' })).toBeVisible();
+  });
+
   it('применяет настроение к открытой записи, а не создаёт дубль (TFD-1.20)', async () => {
     const user = userEvent.setup();
     render(<App />);

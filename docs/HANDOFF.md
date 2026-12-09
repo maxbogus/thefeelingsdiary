@@ -205,3 +205,19 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
 - Проверено на Node 24.22: `make check` — 204 теста в 23 файлах, первый экран
   106.6 КиБ gzip, `privacy`/`styles`/`bundle`/`assets` — зелёные;
   `make ci-critical` — зелёный (lint/format/type).
+
+## Итерация: бэкап Markdown/PDF и импорт JSON (2026-12-09, TFD-1.8)
+
+- `features/backup/markdown.ts`: `buildDiaryMarkdown`/`downloadDiaryMarkdown` —
+  группировка месяц→день (как лента), заголовок, настроение, текст; файл
+  `thefeelingsdiary-YYYY-MM-DD.md`.
+- `features/backup/import.ts`: `parseDiaryImport` (конверт `{app, schemaVersion,
+  exportedAt, entries}` + zod) и `importDiary` (построчная валидация
+  `EntrySchema`, дубли по id пропускаются, отчёт `{total, imported, skipped,
+  invalid, errors}`, запись разом через `putMany`). Чужой/битый файл не трогает
+  хранилище.
+- Футер: «Скачать Markdown», «Печать в PDF» (`window.print()` + существующий
+  `@media print` снимает скролл/высоту, длинные записи не обрезаются),
+  «Импорт JSON» (скрытый file input). Кнопка «Сохранить копию» (JSON) осталась.
+- Проверено на Node 24.22: `make check` — 213 тестов в 25 файлах (Markdown 4,
+  импорт 4, UI 1), первый экран 107.5 КиБ gzip из 150; `ci-critical` — зелёный.
