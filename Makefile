@@ -12,7 +12,7 @@ YARN ?= yarn
 GITLEAKS ?= gitleaks
 
 .PHONY: help node-check install dev build preview lint lint-critical lint-fix \
-        format format-check type-check test test-coverage check ci-critical \
+        format format-check type-check test test-coverage e2e check ci-critical \
         secrets-scan assets-check bundle-check styles-check privacy-check pwa-check clean
 
 help: ## Список целей
@@ -59,6 +59,9 @@ test: ## Vitest (один прогон)
 
 test-coverage: ## Vitest с покрытием
 	$(YARN) test:coverage
+
+e2e: node-check build ## Playwright e2e: CRUD/поиск/миграция/0 cross-origin/офлайн (TFD-1.13)
+	$(YARN) e2e
 
 check: lint type-check test build assets-check bundle-check styles-check privacy-check pwa-check ## Полная локальная проверка (собирает dist)
 

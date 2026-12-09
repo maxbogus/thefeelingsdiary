@@ -241,3 +241,22 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
   `<script>`. Включён в `make check` и `ci-critical`.
 - Проверено на Node 24.22: `make check` — 213 тестов; `ci-critical` — зелёный.
   Полный офлайн-e2e — в TFD-1.13.
+
+## Итерация: E2E-набор и приватность/офлайн-тесты (2026-12-09, TFD-1.13)
+
+- `@playwright/test@1.65.2` (dev; chromium 1255 берётся из кэша). `playwright.config.ts`:
+  `vite preview` над `dist/` на `127.0.0.1:4173`, один воркер (SW/офлайн),
+  trace/screenshot при падении. `make e2e` = `build` + `playwright test`.
+- `e2e/diary.spec.ts`: CRUD + reload-персистентность, удаление, поиск по телу,
+  миграция legacy-фикстуры (`localStorage["entries"]` → «Перенести 1»). Селекторы
+  по ролям/aria-label, не по CSS-классам.
+- `e2e/privacy.spec.ts`: «0 cross-origin» (перехват всех запросов, падение на
+  чужом origin) и офлайн-старт (`navigator.serviceWorker.ready` → offline →
+  reload → создание записи).
+- Red-run «0 cross-origin»: временно расширил CSP до `example.com` и вставил
+  `<script src="https://example.com/red-run.js">` — тест упал
+  (`внешние запросы: https://example.com/red-run.js`), затем `git checkout`.
+- `tsconfig` включает `e2e`/`playwright.config.ts` (tsc их проверяет); артефакты
+  `playwright-report/`, `test-results/` уже в `.gitignore`.
+- Проверено на Node 24.22: `make check` — 213 тестов; `make e2e` — 6/6 зелёных;
+  `ci-critical` — зелёный.
