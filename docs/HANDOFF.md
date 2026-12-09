@@ -277,3 +277,19 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
   «Норм»→normal; prior/пороги/гистерезис; p95 на 5 000 записей < 20 мс.
 - Проверено на Node 24.22: `make check` — 220 тестов в 27 файлах;
   `ci-critical` — зелёный. Экран калибровки (UI) — в фазе insights (TFD-2.3).
+
+## Итерация: capability probe и mlState (2026-12-09, TFD-1.12)
+
+- `src/ml/probe.ts`: `MlProbeSchema` (gpu/matmulMs/deviceMemory/hardwareConcurrency/
+  saveData/effectiveType/storageUsage/storageQuota), `detectWebGpu` (`navigator.gpu`
+  + живой `requestAdapter()`), `benchmarkMatmul` (128³×20, детерминированный PRNG +
+  прогрев JIT) и чистая `decideTier` по ADR-002 «Детекторы»: T0
+  (`save-data`/`network-slow`/`benchmark-failed`/`matmul-slow`), T1
+  (`low-memory`/`few-cores`/`no-webgpu`/`matmul-mid`), T2 (ok).
+- `src/ml/state.ts`: `ensureMlState` читает `meta.mlState` первым делом —
+  повторный запуск **не переигрывает пробу**; сохраняет `tier`/`downgraded`/
+  `probe`/`decidedAt`.
+- `src/ml/DevPanel.tsx`: dev-панель с числами пробы, рендерится только в
+  `import.meta.env.DEV` (`App.tsx`), в прод-бандл не попадает.
+- Проверено на Node 24.22: `make check` — 245 тестов в 30 файлах, первый экран
+  108.9 КиБ gzip; `ci-critical` — зелёный.

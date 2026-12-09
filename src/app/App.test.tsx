@@ -102,16 +102,19 @@ describe('App', () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
-    expect(screen.getByRole('button', { name: 'Сохранить копию' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Сохранить копию/ })).toBeVisible();
   });
 
-  it('показывает действия бэкапа: Markdown, печать PDF и импорт JSON (TFD-1.8)', async () => {
+  it('показывает действия бэкапа: Markdown, печать PDF, экспорт и импорт JSON (TFD-1.8)', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
     expect(screen.getByRole('button', { name: 'Скачать Markdown' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Печать в PDF' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /Сохранить копию/ })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Импорт JSON' })).toBeVisible();
+    // Вход на экран миграции — только авто-появлением на старте: кнопки в шапке нет.
+    expect(screen.queryByRole('button', { name: 'Импорт старого дневника' })).toBeNull();
   });
 
   it('применяет настроение к открытой записи, а не создаёт дубль (TFD-1.20)', async () => {

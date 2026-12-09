@@ -124,7 +124,7 @@ interface LegacyEntry {
 | Дата | Roboto 400 12/24, `#B8BCC2` | `--type-date`, `--color-text-faint` |
 | Поле заголовка | Roboto 500 20/28, ls .15, placeholder .3 | `--type-field` |
 | Шапка / кнопка «+» / соц-иконки | 56px · иконка 24px (FAB 56px — legacy-токен, в разметке не используется) · 32px | `--size-toolbar`, `--size-fab`, `--size-fab-icon`, `--size-social` |
-| Футер (TFD-1.18) | две полосы: статус справа + соц-строка `#F6F6F6`, иконки 32×32 (VK, Alpha Function) | `.app-footer`, `--size-social` |
+| Футер (TFD-1.18, TFD-1.8) | три полосы: статус + «Импорт JSON»; действия бэкапа (Markdown, PDF, «Сохранить копию»); соц-строка `#F6F6F6`, иконки 32×32 (VK, Alpha Function) | `.app-footer`, `--size-social` |
 | Липкие заголовки дат (TFD-1.30) | месяц 56px (padding 16×2 + 24), день 32px | `--size-month-header`, `--size-day-header` |
 
 Шрифты — только локальные `@fontsource/nunito` + `@fontsource/roboto` 5.3.0

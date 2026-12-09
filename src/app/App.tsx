@@ -10,6 +10,8 @@ import { isForeignOrigin, readLegacyFromStorage } from '@/features/migration/leg
 import type { LegacyReadResult } from '@/features/migration/legacy-source';
 import { MoodPicker } from '@/features/mood/MoodPicker';
 import { UpdatePrompt } from '@/features/pwa/UpdatePrompt';
+import { DevPanel } from '@/ml/DevPanel';
+import { ensureMlState, type MlState } from '@/ml/state';
 import {
   applyMigration,
   backupLegacyRaw,
@@ -71,6 +73,7 @@ export function App(): ReactElement {
   const [notice, setNotice] = useState<string | null>(null);
   const [estimate, setEstimate] = useState<QuotaEstimate | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
+  const [mlState, setMlState] = useState<MlState | null>(null);
   const dbRef = useRef<IDBPDatabase<TfdDatabase> | null>(null);
   const repoRef = useRef<EntriesRepo | null>(null);
   const cancellationRef = useRef<boolean>(false);
@@ -92,6 +95,15 @@ export function App(): ReactElement {
         const repo = createEntriesRepo(db);
         dbRef.current = db;
         repoRef.current = repo;
+        // Проба возможностей устройства (TFD-1.12): один раз, не блокирует
+        // старт. Повторный запуск прочитает `meta.mlState` и прогу не повторит.
+        void ensureMlState(db)
+          .then((state) => {
+            if (!isCancelled()) setMlState(state);
+          })
+          .catch((failure: unknown) => {
+            console.warn('[ml] capability probe failed:', failure);
+          });
         await init(repo);
         if (isCancelled()) return;
 
@@ -130,7 +142,7 @@ export function App(): ReactElement {
   }, [init]);
 
   // Счётчик места — не стартовый снимок: обновляем после любого изменения
-  // записей и при возврате к вкладке, чтобы «Занято …» не выглядело заглушкой.
+  // записей и при возврате к вкладке, чтобы размер в «Сохранить копию» не отставал.
   useEffect(() => {
     if (stage !== 'diary') return undefined;
     let cancelled = false;
@@ -333,15 +345,6 @@ export function App(): ReactElement {
               <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" fill="currentColor" />
             </svg>
           </button>
-          <button
-            type="button"
-            className="link app-bar__action"
-            onClick={() => {
-              setStage('migration');
-            }}
-          >
-            Импорт старого дневника
-          </button>
         </div>
       </header>
 
@@ -440,33 +443,13 @@ export function App(): ReactElement {
         <div className="app-footer__row">
           <p className="app-footer__status">
             {persisted === true
-              ? 'Дневник хранится на этом устройстве и защищён от автоматической очистки'
-              : 'Дневник хранится на этом устройстве. Сохраните копию — браузер может удалить данные'}
-            {estimate?.usage == null ? '' : ` · Занято ${formatBytes(estimate.usage)}`}
+              ? 'Дневник хранится на этом устройстве и защищён от автоматической очистки.'
+              : 'Дневник хранится на этом устройстве.'}
           </p>
           <button
             type="button"
-            className="link app-footer__export"
-            title="Сохранить копию дневника в JSON"
-            onClick={() => {
-              downloadDiaryJson(entries);
-            }}
-          >
-            Сохранить копию
-          </button>
-        </div>
-
-        {/* Действия бэкапа: Markdown, печать PDF (@media print), импорт JSON (TFD-1.8). */}
-        <div className="app-footer__actions">
-          <button type="button" className="link" onClick={handleExportMarkdown}>
-            Скачать Markdown
-          </button>
-          <button type="button" className="link" onClick={handlePrint}>
-            Печать в PDF
-          </button>
-          <button
-            type="button"
-            className="link"
+            className="link app-footer__import"
+            title="Импортировать копию дневника из JSON"
             onClick={() => {
               fileInputRef.current?.click();
             }}
@@ -483,6 +466,26 @@ export function App(): ReactElement {
               event.target.value = '';
             }}
           />
+        </div>
+
+        {/* Действия бэкапа: Markdown, печать PDF (@media print), экспорт JSON (TFD-1.8). */}
+        <div className="app-footer__actions">
+          <button type="button" className="link" onClick={handleExportMarkdown}>
+            Скачать Markdown
+          </button>
+          <button type="button" className="link" onClick={handlePrint}>
+            Печать в PDF
+          </button>
+          <button
+            type="button"
+            className="link app-footer__export"
+            title="Сохранить копию дневника в JSON"
+            onClick={() => {
+              downloadDiaryJson(entries);
+            }}
+          >
+            Сохранить копию{estimate?.usage == null ? '' : ` (${formatBytes(estimate.usage)})`}
+          </button>
         </div>
 
         {/* Legacy `.footerSecondRow`: #F6F6F6, ссылки 32×32 по краям. */}
@@ -507,6 +510,9 @@ export function App(): ReactElement {
       </footer>
 
       <UpdatePrompt />
+
+      {/* Dev-панель capability probe: только в dev, в прод-бандле вырезается. */}
+      {import.meta.env.DEV ? <DevPanel mlState={mlState} /> : null}
     </div>
   );
 }
