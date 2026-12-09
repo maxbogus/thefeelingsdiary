@@ -221,3 +221,23 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
   «Импорт JSON» (скрытый file input). Кнопка «Сохранить копию» (JSON) осталась.
 - Проверено на Node 24.22: `make check` — 213 тестов в 25 файлах (Markdown 4,
   импорт 4, UI 1), первый экран 107.5 КиБ gzip из 150; `ci-critical` — зелёный.
+
+## Итерация: PWA и офлайн (2026-12-09, TFD-1.10)
+
+- `vite-plugin-pwa@2.0.0` (`generateSW`): precache app shell (42 записи, ~1.2 МБ),
+  `navigateFallback: 'index.html'` для офлайн-старта, `CacheFirst` для будущих
+  `/models/**` (cache `tfd-models`). Проверено: `NavigationRoute` +
+  `createHandlerBoundToURL("index.html")` в `sw.js`.
+- Манифест: name/short_name/start_url `.`/scope `.` (relative → корректны в
+  подпути), display standalone, icons 192/512 + maskable. `base` берётся из
+  `VITE_BASE_PATH`: при `/thefeelingsdiary/` все ассеты, manifest и sw.js уходят
+  под префикс (проверено сборкой).
+- Экран обновления: `features/pwa/UpdatePrompt.tsx` (`useRegisterSW`,
+  `registerType: 'prompt'`, `injectRegister: false` → без inline-скрипта, CSP
+  цел). Иконки — `scripts/generate-pwa-icons.mjs` (raw PNG, без нативных
+  зависимостей), `public/favicon.svg`.
+- `scripts/check-pwa.mjs`: гейт `make pwa-check` — манифест installable (поля,
+  иконки 192/512/maskable), `dist/sw.js`, `<link rel="manifest">`, нет inline
+  `<script>`. Включён в `make check` и `ci-critical`.
+- Проверено на Node 24.22: `make check` — 213 тестов; `ci-critical` — зелёный.
+  Полный офлайн-e2e — в TFD-1.13.

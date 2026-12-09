@@ -9,6 +9,7 @@ import { MigrationScreen } from '@/features/migration/MigrationScreen';
 import { isForeignOrigin, readLegacyFromStorage } from '@/features/migration/legacy-source';
 import type { LegacyReadResult } from '@/features/migration/legacy-source';
 import { MoodPicker } from '@/features/mood/MoodPicker';
+import { UpdatePrompt } from '@/features/pwa/UpdatePrompt';
 import {
   applyMigration,
   backupLegacyRaw,
@@ -504,6 +505,8 @@ export function App(): ReactElement {
           </a>
         </div>
       </footer>
+
+      <UpdatePrompt />
     </div>
   );
 }
