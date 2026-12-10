@@ -1,0 +1,63 @@
+name: Deploy to GitHub Pages
+
+# Выкатка статики на GitHub Pages (TFD-1.14).
+#
+# Триггер — пуш в `main` и ручной запуск. Полный прогон проверок идёт в `ci.yml`
+# на том же пуше; здесь гейт — `yarn build` (`tsc --noEmit` + `vite build`).
+#
+# Custom domain `thefeelingsdiary.ru` и DNS настраиваются вне репозитория
+# (GitHub → Settings → Pages); CNAME в репозитории не хранится.
+# GH Pages не умеет задавать COOP/COEP → single-thread WASM
+# (docs/ADR-003-wasm-boundaries.md). Origin менять нельзя — старые записи в
+# localStorage привязаны к домену (docs/ADR-004-origin-and-legacy-data.md).
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+# Не отменяем идущую выкатку — прерывание на середине оставляет Pages в
+# неопределённом состоянии; параллельные пушы выстроятся в очередь.
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node from .nvmrc
+        uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+
+      - name: Enable corepack (Yarn 4)
+        run: corepack enable
+
+      - name: Install
+        run: yarn install --immutable
+
+      - name: Build
+        run: yarn build
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4

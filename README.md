@@ -6,11 +6,11 @@
 анализ текста идёт на устройстве (WebGPU → WASM → правила), без сервера и без
 аккаунтов.
 
-**Статус: фаза 1, MVP работает локально** — редактор, лента по месяцам и дням
+**Статус: фаза 1, MVP готов к выкатке** — редактор, лента по месяцам и дням
 (фильтры настроения/периода, инфинити-скролл), настроения, хранилище IndexedDB,
-поиск, миграция старого дневника из `localStorage["entries"]` и JSON-бэкап.
-Дальше: Markdown/PDF (`TFD-1.8`), PWA (`TFD-1.10`), деплой (`TFD-1.14`). Реестр
-задач — TaskHub, проект `thefeelingsdiary`.
+поиск, миграция старого дневника из `localStorage["entries"]`, JSON/Markdown/PDF
+бэкап, PWA-офлайн и CSP, подсказка настроения по правилам (T0). Деплой — GitHub
+Pages (`TFD-1.14`). Реестр задач — TaskHub, проект `thefeelingsdiary`.
 
 ## Принципы
 
@@ -87,6 +87,27 @@ make styles-check  # типографика старого сайта 1:1 + ло
 `https://thefeelingsdiary.ru` в консоли выполните
 `copy(localStorage.getItem('entries'))` и вставьте строку в «Импорт старого
 дневника» → «Проверить и показать отчёт» → «Перенести».
+
+## Деплой
+
+Прод — статика на **GitHub Pages** под custom domain
+`https://thefeelingsdiary.ru`. Это тот же origin, что у исходного сайта: смена
+схемы/домена сделала бы старые записи из `localStorage` недоступными
+(`docs/ADR-004-origin-and-legacy-data.md`).
+
+- **Автоматически:** пуш в `main` собирает `dist/` и выкатывает его
+  (`.github/workflows/deploy.yml`, `actions/deploy-pages`). Нужен включённый
+  Pages: GitHub → Settings → Pages → Source: **GitHub Actions**.
+- **Вручную (фолбэк):** `make build` → содержимое `dist/` выложить на хостинг.
+- **Custom domain** `thefeelingsdiary.ru` задаётся в GitHub → Settings → Pages;
+  `CNAME` в репозитории не хранится (домен настраивается отдельно). DNS: apex
+  `A`-записи на IP GitHub Pages.
+- **Ограничение GH Pages:** платформа не даёт задавать заголовки
+  `Cross-Origin-Opener-Policy`/`Cross-Origin-Embedder-Policy`, поэтому WASM
+  работает в **single-thread** (фаза 2 ML). Если понадобятся threads — переезд
+  на Cloudflare Pages/Netlify с `_headers` (`docs/ADR-003-wasm-boundaries.md`).
+- **Офлайн-кэш:** workbox-precache ревизионит `sw.js` на каждом релизе, а
+  `UpdatePrompt` показывает «Доступно обновление — Обновить» (`TFD-1.10`).
 
 ## Происхождение
 

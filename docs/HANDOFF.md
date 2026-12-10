@@ -1,12 +1,13 @@
 # HANDOFF — The Feelings Diary
 
-Обновлено: 2026-12-07. Проект: TaskHub `thefeelingsdiary`.
+Обновлено: 2026-12-10. Проект: TaskHub `thefeelingsdiary`.
 
 ## Где мы
 
-Фаза 0 закрыта. Фаза 1: MVP собирается и работает локально — редактор, список по
-месяцам, настроения, IndexedDB и миграция старого дневника. Типографика и каркас
-экрана повторяют исходный сайт (TFD-1.17).
+Фаза 0 закрыта. Фаза 1: MVP собран, работает локально и выкатывается на GitHub
+Pages (TFD-1.14) — редактор, список по месяцам, настроения, IndexedDB, миграция
+старого дневника, бэкап (JSON/Markdown/PDF), PWA-офлайн, CSP, подсказка T0.
+Типографика и каркас экрана повторяют исходный сайт (TFD-1.17).
 
 Закрыты (архивированы в TaskHub): `TFD-0.1`, `TFD-0.2`, `TFD-0.3`, `TFD-1.1`,
 `TFD-1.2`, `TFD-1.3`, `TFD-1.4`, `TFD-1.5`, `TFD-1.6`, `TFD-1.16`, `TFD-1.17`,
@@ -293,3 +294,26 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
   `import.meta.env.DEV` (`App.tsx`), в прод-бандл не попадает.
 - Проверено на Node 24.22: `make check` — 245 тестов в 30 файлах, первый экран
   108.9 КиБ gzip; `ci-critical` — зелёный.
+
+## Итерация: деплой на GitHub Pages (2026-12-10, TFD-1.14)
+
+- `.github/workflows/deploy.yml`: по пушу в `main` (и вручную через
+  `workflow_dispatch`) — checkout → Node из `.nvmrc` → `yarn install --immutable`
+  → `yarn build` → `configure-pages@v5` → `upload-pages-artifact@v3` (`dist/`) →
+  `deploy-pages@v4`. Права `pages: write` + `id-token: write`, `concurrency: pages`
+  (`cancel-in-progress: false` — не рвём идущую выкатку). Гейт — `yarn build`
+  (`tsc --noEmit` + `vite build`); полный прогон тестов идёт в `ci.yml` на том же
+  пуше.
+- `base` — дефолтный `/` (custom domain `thefeelingsdiary.ru` = корень origin);
+  `VITE_BASE_PATH` остаётся резервом для project-site (`/thefeelingsdiary/`), в
+  деплой не задействован.
+- Custom domain и DNS настраиваются вне репозитория (GitHub → Settings → Pages →
+  Source: GitHub Actions; apex `A`-записи на IP GitHub Pages); `CNAME` в репо не
+  хранится.
+- Зафиксировано ограничение «single-thread WASM на GH Pages» (ADR-003): платформа
+  не задаёт COOP/COEP → threads недоступны; при необходимости — Cloudflare Pages с
+  `_headers`. Origin не меняется (ADR-004): nginx остаётся документированным
+  резервом на том же домене, миграция записей не страдает.
+- README: новый раздел «Деплой», актуализирован «Статус» (бэкап/PWA/CSP/T0 готовы).
+- Проверено на Node 24.22: `make check` — 245 тестов в 30 файлах; `ci-critical` —
+  зелёный. Живая выкатка (Pages включён + custom domain) — вне репозитория.
