@@ -326,25 +326,53 @@ export function App(): ReactElement {
 
   return (
     <div className="app">
-      {/* Шапка старого сайта: 56px, #F6F6F6, «Feelings diary» 20/24 Nunito 800. */}
+      {/* Шапка: бренд + статус хранения и действия бэкапа (перенесены из футера),
+          без кнопки «+». Создание записи живёт кнопкой в списке (см. EntryList). */}
       <header className="app-bar">
         <h1 className="app-bar__brand">Feelings diary</h1>
+        <p
+          className="app-bar__status"
+          title={persisted === true ? 'Защищён от автоматической очистки' : undefined}
+        >
+          Дневник хранится на этом устройстве
+        </p>
         <div className="app-bar__actions">
-          {/* Добавление переехало из FAB в шапку: на мобильном FAB перекрывал
-              соц-строку футера (TFD-1.29, TFD-1.33). */}
           <button
             type="button"
-            className="app-bar__add"
-            aria-label="Новая запись"
-            title="Новая запись"
+            className="link app-bar__action"
+            title="Импортировать копию дневника из JSON"
             onClick={() => {
-              void createEntry(null);
+              fileInputRef.current?.click();
             }}
           >
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z" fill="currentColor" />
-            </svg>
+            Импорт JSON
           </button>
+          <button type="button" className="link app-bar__action" onClick={handleExportMarkdown}>
+            Скачать Markdown
+          </button>
+          <button type="button" className="link app-bar__action" onClick={handlePrint}>
+            Печать в PDF
+          </button>
+          <button
+            type="button"
+            className="link app-bar__action"
+            title="Сохранить копию дневника в JSON"
+            onClick={() => {
+              downloadDiaryJson(entries);
+            }}
+          >
+            Сохранить копию{estimate?.usage == null ? '' : ` (${formatBytes(estimate.usage)})`}
+          </button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(event) => {
+              void handleImportFile(event.target.files?.[0]);
+              event.target.value = '';
+            }}
+          />
         </div>
       </header>
 
@@ -375,6 +403,9 @@ export function App(): ReactElement {
               onSelect={handleSelect}
               scrollRoot={scrollRoot}
               listRef={setScrollRoot}
+              onCreate={() => {
+                void createEntry(null);
+              }}
               onDelete={(id) => {
                 void removeEntry(id);
               }}
@@ -440,55 +471,8 @@ export function App(): ReactElement {
       </main>
 
       <footer className="app-footer">
-        <div className="app-footer__row">
-          <p className="app-footer__status">
-            {persisted === true
-              ? 'Дневник хранится на этом устройстве и защищён от автоматической очистки.'
-              : 'Дневник хранится на этом устройстве.'}
-          </p>
-          <button
-            type="button"
-            className="link app-footer__import"
-            title="Импортировать копию дневника из JSON"
-            onClick={() => {
-              fileInputRef.current?.click();
-            }}
-          >
-            Импорт JSON
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={(event) => {
-              void handleImportFile(event.target.files?.[0]);
-              event.target.value = '';
-            }}
-          />
-        </div>
-
-        {/* Действия бэкапа: Markdown, печать PDF (@media print), экспорт JSON (TFD-1.8). */}
-        <div className="app-footer__actions">
-          <button type="button" className="link" onClick={handleExportMarkdown}>
-            Скачать Markdown
-          </button>
-          <button type="button" className="link" onClick={handlePrint}>
-            Печать в PDF
-          </button>
-          <button
-            type="button"
-            className="link app-footer__export"
-            title="Сохранить копию дневника в JSON"
-            onClick={() => {
-              downloadDiaryJson(entries);
-            }}
-          >
-            Сохранить копию{estimate?.usage == null ? '' : ` (${formatBytes(estimate.usage)})`}
-          </button>
-        </div>
-
-        {/* Legacy `.footerSecondRow`: #F6F6F6, ссылки 32×32 по краям. */}
+        {/* Статус и действия бэкапа переехали в шапку; в футере остаётся
+            legacy `.footerSecondRow` — соц-ссылки 32×32 по краям. */}
         <div className="app-footer__social">
           <a
             href="https://vk.com/thefeelingsdiary"

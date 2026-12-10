@@ -22,16 +22,17 @@
   position: sticky;
   top: 0;
   z-index: 20;
-  height: var(--size-toolbar);
+  min-height: var(--size-toolbar);
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-1) var(--space-3);
   background: var(--color-surface);
 }
 
 .app-bar__brand {
-  margin: 0 0 0 var(--space-3);
+  margin: 0;
   font: var(--type-brand);
   letter-spacing: var(--tracking-ui);
   color: var(--color-text);
@@ -39,38 +40,27 @@
 
 .app-bar__actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-2);
-  margin-right: var(--space-3);
+  gap: var(--space-1) var(--space-2);
 }
 
-/* Добавление в шапке вместо FAB (TFD-1.33): зона 40px, иконка 24px. */
-.app-bar__add {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 40px;
-  height: 40px;
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: transparent;
-  color: var(--color-text);
-  cursor: pointer;
+/* Статус хранения (перенесён из футера): тихая строка, тянет середину шапки. */
+.app-bar__status {
+  margin: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  font: var(--type-date);
+  color: var(--color-text-faint);
+  text-align: right;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.app-bar__add svg {
-  width: var(--size-fab-icon);
-  height: var(--size-fab-icon);
-}
-
-.app-bar__add:hover {
-  background: var(--color-hover);
-}
-
-.app-bar__add:focus-visible {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
+/* Действия бэкапа в шапке (перенесены из футера, TFD-1.8): те же `.link`. */
+.app-bar__action {
+  white-space: nowrap;
 }
 
 /* Каркас-обёртка с «ушами»: они растягиваются, контент центрируется и не
@@ -152,30 +142,7 @@
 
 /* Legacy `.footerFirstRow`: статус справа, padding-bottom 8. */
 .app-footer__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  padding: 0 var(--space-3) var(--space-2);
-}
-
-/* Действия бэкапа (TFD-1.8): Markdown, печать PDF, импорт JSON. */
-.app-footer__actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-3);
-  padding: 0 var(--space-3) var(--space-2);
-}
-
-.app-footer__status {
-  margin: 0;
-  min-width: 0;
-  font: var(--type-date);
-  color: var(--color-text-muted);
-  text-align: right;
+  display: none;
 }
 
 /* Legacy `.footerSecondRow`: полоса #F6F6F6, иконки 32×32 по краям. */
@@ -348,6 +315,27 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+
+/* Создание записи — в шапке списка, вместо «+» в шапке каркаса (TFD-1.29). */
+.list__add {
+  align-self: flex-start;
+  font: var(--type-button);
+  padding: 8px 14px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--color-text);
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.list__add:hover {
+  opacity: 0.9;
+}
+
+.list__add:focus-visible {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
 }
 
 /* Единственный вертикальный скроллер ленты: записи едут под липкими
@@ -962,6 +950,11 @@
 
   .app-footer {
     padding-bottom: env(safe-area-inset-bottom);
+  }
+
+  /* На узком экране статус в шапке убираем: место нужно действиям бэкапа. */
+  .app-bar__status {
+    display: none;
   }
 }
 

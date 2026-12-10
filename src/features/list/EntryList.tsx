@@ -25,6 +25,8 @@ export interface EntryListProps {
   readonly onFilterChange: (filter: EntryFilter) => void;
   readonly onSelect: (id: string) => void;
   readonly onDelete: (id: string) => void;
+  /** Создать новую запись из списка (замена «+» в шапке): доступно на всех экранах. */
+  readonly onCreate?: () => void;
   /** Скроллер ленты: окно `.list__scroll` (свой вертикальный скролл). */
   readonly scrollRoot?: HTMLElement | null;
   /** Отдаёт `.list__scroll` наружу: он же scrollRoot для позиции и инфинити-скролла. */
@@ -128,6 +130,7 @@ export function EntryList({
   onFilterChange,
   onSelect,
   onDelete,
+  onCreate,
   scrollRoot = null,
   listRef,
 }: EntryListProps): ReactElement {
@@ -152,6 +155,11 @@ export function EntryList({
       {/* Поиск и фильтры висят над лентой и не скроллятся: сам скролл живёт
           в `.list__scroll`, поэтому шапка списка остаётся на месте. */}
       <div className="list__tools">
+        {onCreate === undefined ? null : (
+          <button type="button" className="list__add" onClick={onCreate}>
+            Новая запись
+          </button>
+        )}
         <SearchBox
           value={query}
           onChange={(value) => {
@@ -170,7 +178,7 @@ export function EntryList({
 
       <div className="list__scroll" ref={listRef}>
         {entries.length === 0 ? (
-          <p className="empty">Записей пока нет. Нажмите «+» в шапке, чтобы создать первую.</p>
+          <p className="empty">Записей пока нет. Создайте первую запись.</p>
         ) : nothingMatched ? (
           <p className="empty">
             {normalizedQuery !== ''

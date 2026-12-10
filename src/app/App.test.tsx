@@ -76,7 +76,7 @@ describe('App', () => {
     // Шапка повторяет исходный сайт: «Feelings diary» в тулбаре.
     expect(screen.getByText('Feelings diary')).toBeVisible();
 
-    // Создание записи доступно одной кнопкой (FAB), без текстового дубля в шапке списка.
+    // Создание записи — одна кнопка в шапке списка (заменила «+»/FAB, TFD-1.29).
     const createButtons = screen.getAllByRole('button', { name: 'Новая запись' });
     expect(createButtons).toHaveLength(1);
     await user.click(createButtons[0]!);
@@ -98,7 +98,7 @@ describe('App', () => {
     expect(alpha.querySelector('img')).toHaveAttribute('alt', 'Alpha Function');
   });
 
-  it('даёт сохранить копию дневника из футера (US-6, TFD-1.8a)', async () => {
+  it('даёт сохранить копию дневника из шапки (US-6, TFD-1.8a)', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
@@ -158,14 +158,17 @@ describe('App', () => {
     expect(screen.queryByText('Запись удалена')).toBeNull();
   });
 
-  it('держит добавление в шапке, а не в FAB (TFD-1.33)', async () => {
+  it('держит создание в списке, а действия бэкапа — в шапке (TFD-1.29)', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
-    // Шапка каркаса — единственный banner; целимся по классу `.app-bar`.
+    // «+» больше нет в шапке: создание — кнопкой в списке (видна и на мобильном).
     const bar = document.querySelector<HTMLElement>('.app-bar');
     expect(bar).not.toBeNull();
-    expect(within(bar!).getByRole('button', { name: 'Новая запись' })).toBeVisible();
+    expect(within(bar!).queryByRole('button', { name: 'Новая запись' })).toBeNull();
+
+    const list = screen.getByRole('region', { name: 'Записи' });
+    expect(within(list).getByRole('button', { name: 'Новая запись' })).toBeVisible();
     expect(document.querySelector('.fab')).toBeNull();
   });
 
