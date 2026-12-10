@@ -140,11 +140,6 @@
   background: var(--color-bg);
 }
 
-/* Legacy `.footerFirstRow`: статус справа, padding-bottom 8. */
-.app-footer__row {
-  display: none;
-}
-
 /* Legacy `.footerSecondRow`: полоса #F6F6F6, иконки 32×32 по краям. */
 .app-footer__social {
   display: flex;
