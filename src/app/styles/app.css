@@ -359,6 +359,45 @@
   display: none;
 }
 
+/* Панель «Анализ на устройстве» (TFD-2.3): согласие, размер, бейдж «локально». */
+.ml-panel {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+}
+
+.ml-panel__title {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-1);
+  font: var(--type-entry-title);
+  color: var(--color-text);
+}
+
+.ml-panel__badge {
+  padding: 1px 6px;
+  border-radius: 999px;
+  font: var(--type-date);
+  background: var(--color-good);
+  color: #ffffff;
+}
+
+.ml-panel__text {
+  margin: 0 0 var(--space-2);
+  font: var(--type-entry-text);
+  color: var(--color-text-muted);
+}
+
+.ml-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
 /* ---------- фильтры списка (TFD-1.31) ---------- */
 
 .filters {

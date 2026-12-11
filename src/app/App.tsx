@@ -9,6 +9,9 @@ import { MigrationScreen } from '@/features/migration/MigrationScreen';
 import { isForeignOrigin, readLegacyFromStorage } from '@/features/migration/legacy-source';
 import type { LegacyReadResult } from '@/features/migration/legacy-source';
 import { MoodPicker } from '@/features/mood/MoodPicker';
+import { MlPanel } from '@/features/insights/MlPanel';
+import { loadConsent, saveConsent, type MlConsent } from '@/ml/consent';
+import { PACK_SIZE_LABEL } from '@/ml/packs';
 import { UpdatePrompt } from '@/features/pwa/UpdatePrompt';
 import { DevPanel } from '@/ml/DevPanel';
 import { ensureMlState, type MlState } from '@/ml/state';
@@ -76,6 +79,8 @@ export function App(): ReactElement {
   const [estimate, setEstimate] = useState<QuotaEstimate | null>(null);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   const [mlState, setMlState] = useState<MlState | null>(null);
+  // Согласие на локальный ML-анализ (TFD-2.3); null — ещё не спрашивали.
+  const [consent, setConsent] = useState<MlConsent | null>(null);
   const dbRef = useRef<IDBPDatabase<TfdDatabase> | null>(null);
   const repoRef = useRef<EntriesRepo | null>(null);
   const cancellationRef = useRef<boolean>(false);
@@ -106,6 +111,12 @@ export function App(): ReactElement {
           .catch((failure: unknown) => {
             console.warn('[ml] capability probe failed:', failure);
           });
+        // Согласие на ML (TFD-2.3): читаем один раз, не блокируя старт.
+        void loadConsent(db)
+          .then((stored) => {
+            if (!isCancelled()) setConsent(stored ?? null);
+          })
+          .catch(() => undefined);
         await init(repo);
         if (isCancelled()) return;
 
@@ -275,6 +286,13 @@ export function App(): ReactElement {
     void createEntry(mood);
   };
 
+  /** Сохраняет согласие на ML и запоминает его в сторе (TFD-2.3). */
+  const persistConsent = (value: MlConsent): void => {
+    setConsent(value);
+    const db = dbRef.current;
+    if (db !== null) void saveConsent(db, value);
+  };
+
   /** Запоминаем позицию ленты до открытия записи: возврат не должен прыгать. */
   const handleSelect = (id: string): void => {
     if (selectedId === null && scrollRoot !== null) savedScroll.current = scrollRoot.scrollTop;
@@ -432,6 +450,19 @@ export function App(): ReactElement {
                       Записи хранятся на этом устройстве и никуда не отправляются.
                     </p>
                   </div>
+                  <MlPanel
+                    consent={consent}
+                    sizeLabel={PACK_SIZE_LABEL}
+                    onAllow={() => {
+                      persistConsent('granted');
+                    }}
+                    onRefuse={() => {
+                      persistConsent('refused');
+                    }}
+                    onDisable={() => {
+                      persistConsent('disabled');
+                    }}
+                  />
                   <p className="empty empty--desktop">Выберите запись слева или создайте новую.</p>
                 </>
               ) : (

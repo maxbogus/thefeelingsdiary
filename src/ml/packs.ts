@@ -51,3 +51,9 @@ export const PACKS: Readonly<Record<PackName, PackConfig>> = {
 export function packUrl(dir: string): string {
   return `${MODELS_ORIGIN}/${dir}`;
 }
+
+/** Размеры паков из models.manifest.json / docs/MODELS.md (для панели согласия). */
+export const MOOD_PACK_SIZES = { int8: '29.4 МБ', fp16: '58.5 МБ' } as const;
+
+/** Подпись размера для панели «Анализ на устройстве» (TFD-2.3). */
+export const PACK_SIZE_LABEL = `${MOOD_PACK_SIZES.int8} (CPU) · ${MOOD_PACK_SIZES.fp16} (GPU)`;

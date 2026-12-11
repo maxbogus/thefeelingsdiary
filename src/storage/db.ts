@@ -21,6 +21,7 @@ export const META_KEYS = {
   schemaVersion: 'schemaVersion',
   settings: 'settings',
   mlState: 'mlState',
+  mlConsent: 'mlConsent',
   legacyBackup: 'legacyBackup',
   lastMigration: 'lastMigration',
 } as const;
