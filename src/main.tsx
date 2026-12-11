@@ -22,6 +22,14 @@ import '@fontsource/roboto/latin-500.css';
 
 import '@/app/styles/global.css';
 
+// Dev-хук ML (TFD-2.2): `window.__tfdAnalyze('текст')` в консоли. Только dev —
+// в прод-бандле `import.meta.env.DEV` вырезает ветку вместе с воркером.
+if (import.meta.env.DEV) {
+  void import('@/ml/dev-hook').then((module) => {
+    module.installDevHook();
+  });
+}
+
 const rootElement = document.getElementById('root');
 
 if (rootElement === null) {

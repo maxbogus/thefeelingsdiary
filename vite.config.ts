@@ -1,3 +1,5 @@
+import { createReadStream, existsSync, statSync } from 'node:fs';
+import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
 import type { Plugin } from 'vite';
@@ -41,6 +43,43 @@ function cspMeta(): Plugin {
   };
 }
 
+const MODEL_MIME: Readonly<Record<string, string>> = {
+  '.json': 'application/json; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.onnx': 'application/octet-stream',
+};
+
+/**
+ * Dev-сервер отдаёт веса по `/models/...` (TFD-2.2): каталог `models/` лежит в
+ * корне и в `.gitignore`, а не в `public/`, поэтому без middleware браузер
+ * получил бы 404. В прод-сборке `/models/` отдаёт nginx.
+ */
+function serveModels(): Plugin {
+  return {
+    name: 'tfd-serve-models',
+    apply: 'serve',
+    configureServer(server) {
+      const root = fileURLToPath(new URL('./models', import.meta.url));
+      server.middlewares.use('/models', (req, res) => {
+        const urlPath = decodeURIComponent((req.url ?? '').split('?')[0] ?? '');
+        const target = normalize(join(root, urlPath));
+        const inside = target === root || target.startsWith(`${root}${sep}`);
+        // Отвечаем 404 сами: иначе Vite отдаст index.html (SPA-fallback) на
+        // отсутствующий файл модели, и transformers.js получит HTML вместо 404.
+        if (!inside || !existsSync(target) || !statSync(target).isFile()) {
+          res.statusCode = 404;
+          res.end('models: not found');
+          return;
+        }
+        res.setHeader('Content-Type', MODEL_MIME[extname(target)] ?? 'application/octet-stream');
+        res.setHeader('Content-Length', String(statSync(target).size));
+        res.setHeader('Cache-Control', 'no-cache');
+        createReadStream(target).pipe(res);
+      });
+    },
+  };
+}
+
 const BASE_PATH = process.env.VITE_BASE_PATH ?? '/';
 
 export default defineConfig({
@@ -48,6 +87,7 @@ export default defineConfig({
   plugins: [
     react(),
     cspMeta(),
+    serveModels(),
     VitePWA({
       registerType: 'prompt',
       injectRegister: false,

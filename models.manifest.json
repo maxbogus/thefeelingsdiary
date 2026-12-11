@@ -16,7 +16,7 @@
       "dtype": "int8",
       "license": "MIT",
       "sha256": "0914d78194d40d51a4e189fcab68b8532206b9fdfd4e40ffe703da6fb9928843",
-      "file": "mood/model_int8.onnx"
+      "file": "mood/onnx/model_quantized.onnx"
     },
     {
       "id": "mood-fp16",
@@ -25,7 +25,14 @@
       "dtype": "fp16",
       "license": "MIT",
       "sha256": "ae9fed568725e6fec68ff152fab379d58ea776663f504d0700ee0a28d4ff7a87",
-      "file": "mood/model_fp16.onnx"
+      "file": "mood/onnx/model_fp16.onnx"
     }
+  ],
+  "auxiliary": [
+    "mood/config.json",
+    "mood/special_tokens_map.json",
+    "mood/tokenizer_config.json",
+    "mood/tokenizer.json",
+    "mood/vocab.txt"
   ]
 }

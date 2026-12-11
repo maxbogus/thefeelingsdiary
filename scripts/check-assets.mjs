@@ -130,6 +130,11 @@ function main() {
   const manifest = readManifest();
   if (manifest !== null) {
     const known = checkPacks(manifest);
+    // Сопутствующие файлы пака (config/tokenizer) — не веса, но тоже с нашего
+    // origin: перечислены в manifest.auxiliary, чтобы не считаться сиротами.
+    for (const aux of Array.isArray(manifest.auxiliary) ? manifest.auxiliary : []) {
+      if (typeof aux === 'string' && aux.trim() !== '') known.add(aux);
+    }
     checkOrphans(known);
     checkWasmBudget(manifest);
   }

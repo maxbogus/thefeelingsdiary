@@ -32,8 +32,8 @@
 
 | Артефакт | dtype | Размер | sha256 |
 |---|---|---|---|
-| `mood/model_int8.onnx` | int8 (dynamic, QInt8) | 29 365 824 Б (29.4 МБ) | `0914d78194d40d51a4e189fcab68b8532206b9fdfd4e40ffe703da6fb9928843` |
-| `mood/model_fp16.onnx` | fp16 (`keep_io_types`) | 58 499 872 Б (58.5 МБ) | `ae9fed568725e6fec68ff152fab379d58ea776663f504d0700ee0a28d4ff7a87` |
+| `mood/onnx/model_quantized.onnx` | int8 (dynamic, QInt8 → dtype `q8`) | 29 365 824 Б (29.4 МБ) | `0914d78194d40d51a4e189fcab68b8532206b9fdfd4e40ffe703da6fb9928843` |
+| `mood/onnx/model_fp16.onnx` | fp16 (`keep_io_types`) | 58 499 872 Б (58.5 МБ) | `ae9fed568725e6fec68ff152fab379d58ea776663f504d0700ee0a28d4ff7a87` |
 
 - Модель: `seara/rubert-tiny2-russian-sentiment`, revision
   `ad9be38671d4444945734cce7cdaadacc5002cc4` (MIT), opset 17.
@@ -42,7 +42,9 @@
 - Воспроизведено на torch 2.5.1+cpu, optimum 1.27.0, transformers 4.49.0:
   повторный прогон даёт те же sha256 (int8 — dynamic quantization, fp16 —
   `onnxruntime.transformers.float16`, `keep_io_types`).
-- Токенизатор (`vocab.txt`/`tokenizer.json`) — отдельным паком в TFD-2.2.
+- Токенизатор (`tokenizer.json`/`vocab.txt`) и `config.json` лежат рядом с весами
+  (layout transformers.js, `TFD-2.2`); ONNX — в `models/mood/onnx/` (`model_quantized.onnx`
+  для `dtype:'q8'`, `model_fp16.onnx` для `dtype:'fp16'`).
 
 ## Токенизация (влияет на cap)
 
