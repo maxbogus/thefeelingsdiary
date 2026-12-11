@@ -11,7 +11,7 @@ import type { LegacyReadResult } from '@/features/migration/legacy-source';
 import { MoodPicker } from '@/features/mood/MoodPicker';
 import { MlPanel } from '@/features/insights/MlPanel';
 import { loadConsent, saveConsent, type MlConsent } from '@/ml/consent';
-import { PACK_SIZE_LABEL } from '@/ml/packs';
+import { PACK_SIZE_LABEL, ORT_RUNTIME_LABEL } from '@/ml/packs';
 import { UpdatePrompt } from '@/features/pwa/UpdatePrompt';
 import { DevPanel } from '@/ml/DevPanel';
 import { ensureMlState, type MlState } from '@/ml/state';
@@ -453,6 +453,7 @@ export function App(): ReactElement {
                   <MlPanel
                     consent={consent}
                     sizeLabel={PACK_SIZE_LABEL}
+                    runtimeLabel={ORT_RUNTIME_LABEL}
                     onAllow={() => {
                       persistConsent('granted');
                     }}

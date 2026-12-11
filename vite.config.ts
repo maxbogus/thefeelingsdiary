@@ -1,4 +1,4 @@
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { copyFileSync, createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
@@ -80,6 +80,44 @@ function serveModels(): Plugin {
   };
 }
 
+/**
+ * ORT-рантайм для бандла (TFD-2.4). `onnxruntime-web` закрыт `exports`-картой,
+ * поэтому deep-`?url`-импорт невозможен: кладём `ort-wasm-…{wasm,mjs}` в
+ * `src/ml/vendor/` (gitignored), откуда `ort-runtime.ts` импортирует их через
+ * `?url` — Vite эмитит в dist с контент-хэшем (сброс кэша статики при изменении).
+ * Копируем на старте dev/build, чтобы не зависеть от порядка make.
+ */
+const ORT_RUNTIME_FILES = [
+  'ort-wasm-simd-threaded.asyncify.wasm',
+  'ort-wasm-simd-threaded.asyncify.mjs',
+];
+
+function vendorOrtRuntime(): Plugin {
+  const srcDir = fileURLToPath(new URL('./node_modules/onnxruntime-web/dist', import.meta.url));
+  const dstDir = fileURLToPath(new URL('./src/ml/vendor', import.meta.url));
+  const ensure = (): void => {
+    mkdirSync(dstDir, { recursive: true });
+    for (const file of ORT_RUNTIME_FILES) {
+      const from = join(srcDir, file);
+      const to = join(dstDir, file);
+      if (!existsSync(from)) {
+        throw new Error(`ORT runtime не найден: ${from}. Запустите yarn install.`);
+      }
+      if (existsSync(to) && statSync(to).size === statSync(from).size) continue;
+      copyFileSync(from, to);
+    }
+  };
+  return {
+    name: 'tfd-vendor-ort-runtime',
+    buildStart: () => {
+      ensure();
+    },
+    configureServer: () => {
+      ensure();
+    },
+  };
+}
+
 const BASE_PATH = process.env.VITE_BASE_PATH ?? '/';
 
 export default defineConfig({
@@ -87,6 +125,7 @@ export default defineConfig({
   plugins: [
     react(),
     cspMeta(),
+    vendorOrtRuntime(),
     serveModels(),
     VitePWA({
       registerType: 'prompt',
@@ -123,6 +162,16 @@ export default defineConfig({
             options: {
               cacheName: 'tfd-models',
               expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+            },
+          },
+          {
+            // ORT-рантайм в dist/assets с контент-хэшем в имени: кэшируем как
+            // веса, чтобы анализ работал офлайн; при смене версии — новый URL.
+            urlPattern: /\/assets\/.*\.wasm$/,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'tfd-ort-runtime',
+              expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 },
             },
           },
         ],

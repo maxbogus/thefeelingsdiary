@@ -57,3 +57,9 @@ export const MOOD_PACK_SIZES = { int8: '29.4 МБ', fp16: '58.5 МБ' } as const
 
 /** Подпись размера для панели «Анализ на устройстве» (TFD-2.3). */
 export const PACK_SIZE_LABEL = `${MOOD_PACK_SIZES.int8} (CPU) · ${MOOD_PACK_SIZES.fp16} (GPU)`;
+
+/**
+ * Одноразовая загрузка ORT-рантайма (TFD-2.4): wasm+mjs бандлятся в dist,
+ * грузятся лениво после согласия. Размер — gzip (~6.5 МБ), как в ADR-003.
+ */
+export const ORT_RUNTIME_LABEL = '6.5 МБ';

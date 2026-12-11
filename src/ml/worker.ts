@@ -1,4 +1,5 @@
 import { env, pipeline } from '@huggingface/transformers';
+import { ORT_WASM_PATHS } from '@/ml/ort-runtime';
 import { PACKS } from '@/ml/packs';
 import type { PackName } from '@/ml/packs';
 import type { AnalyzeRequest, AnalyzeResponse, Prediction } from '@/ml/protocol';
@@ -15,6 +16,13 @@ env.allowRemoteModels = false;
 env.allowLocalModels = true;
 env.localModelPath = '/models/';
 env.useBrowserCache = true;
+
+// ORT-рантайм — из наших ассетов `dist/assets` (хэш в имени), а не из jsdelivr
+// CDN, куда transformers.js уходит по умолчанию. `wasmPaths` объектом включает
+// предзагрузку wasm и фабрики из своего origin (ADR-003).
+if (env.backends.onnx.wasm) {
+  env.backends.onnx.wasm.wasmPaths = ORT_WASM_PATHS;
+}
 
 type Classifier = (text: string) => Promise<Prediction[]>;
 

@@ -8,14 +8,16 @@
  *  2. Если файл весов присутствует локально (models/...), его sha256 должен
  *     совпасть с манифестом.
  *  3. В models/ не должно быть файлов, которых нет в манифесте.
- *  4. Суммарный gzip-размер *.wasm в dist/ не превышает budget.wasmGzipBytes.
+ *  4. gzip-размер *.wasm в dist/ не превышает бюджет: eager (всё, кроме ORT)
+ *     — budget.wasmGzipBytes; lazy (ORT-рантайм ort-wasm-*, грузится только
+ *     после согласия) — budget.wasmLazyGzipBytes (ADR-003, TFD-2.4).
  *
  * Выход с кодом 1 — «гейт не пройден»; никаких «предупреждений вместо ошибок».
  */
 
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { gzipSync } from 'node:zlib';
 
 const MANIFEST = 'models.manifest.json';
@@ -101,9 +103,14 @@ function checkOrphans(known) {
 }
 
 function checkWasmBudget(manifest) {
-  const budget = Number(manifest.budget?.wasmGzipBytes ?? 0);
-  if (!Number.isFinite(budget) || budget <= 0) {
+  const eagerBudget = Number(manifest.budget?.wasmGzipBytes ?? 0);
+  const lazyBudget = Number(manifest.budget?.wasmLazyGzipBytes ?? 0);
+  if (!Number.isFinite(eagerBudget) || eagerBudget <= 0) {
     fail('budget.wasmGzipBytes должен быть положительным числом');
+    return;
+  }
+  if (!Number.isFinite(lazyBudget) || lazyBudget <= 0) {
+    fail('budget.wasmLazyGzipBytes должен быть положительным числом');
     return;
   }
   const wasm = walk(DIST_DIR).filter((file) => file.endsWith('.wasm'));
@@ -111,18 +118,36 @@ function checkWasmBudget(manifest) {
     notes.push('dist/*.wasm не найдено — бюджет проверять не на чем (соберите проект)');
     return;
   }
-  let total = 0;
+  let eager = 0;
+  let lazy = 0;
   for (const file of wasm) {
     const gz = gzipSync(readFileSync(file), { level: 9 }).length;
-    total += gz;
-    notes.push(`${file}: ${(gz / 1024).toFixed(1)} КБ gzip`);
+    // ORT-рантайм (ort-wasm-*) — ленивый: грузится только после согласия.
+    if (basename(file).startsWith('ort-wasm-')) {
+      lazy += gz;
+      notes.push(`${file}: ${(gz / 1024).toFixed(1)} КБ gzip (lazy, после согласия)`);
+    } else {
+      eager += gz;
+      notes.push(`${file}: ${(gz / 1024).toFixed(1)} КБ gzip (eager)`);
+    }
   }
-  if (total > budget) {
+  if (eager > eagerBudget) {
     fail(
-      `бюджет WASM превышен: ${(total / 1024).toFixed(1)} КБ gzip > ${(budget / 1024).toFixed(1)} КБ`,
+      `бюджет eager WASM превышен: ${(eager / 1024).toFixed(1)} КБ gzip > ${(eagerBudget / 1024).toFixed(1)} КБ`,
     );
   } else {
-    notes.push(`WASM gzip: ${(total / 1024).toFixed(1)} КБ из ${(budget / 1024).toFixed(1)} КБ`);
+    notes.push(
+      `eager WASM: ${(eager / 1024).toFixed(1)} КБ из ${(eagerBudget / 1024).toFixed(1)} КБ`,
+    );
+  }
+  if (lazy > lazyBudget) {
+    fail(
+      `бюджет lazy WASM превышен: ${(lazy / 1024).toFixed(1)} КБ gzip > ${(lazyBudget / 1024).toFixed(1)} КБ`,
+    );
+  } else {
+    notes.push(
+      `lazy WASM (после согласия): ${(lazy / 1024).toFixed(1)} КБ из ${(lazyBudget / 1024).toFixed(1)} КБ`,
+    );
   }
 }
 

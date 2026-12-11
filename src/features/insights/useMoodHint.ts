@@ -9,9 +9,6 @@ import type { MlTier } from '@/ml/probe';
 /** «Пользователь перестал печатать» (ADR-002 «Триггер инференса»). */
 export const IDLE_DELAY_MS = 2000;
 
-/** Пустой движок: в прод-сборке ONNX-воркер не бандлится (бюджет WASM, ADR-003). */
-const NOOP_ENGINE: Engine = () => Promise.resolve({ predictions: [], loadMs: 0, inferMs: 0 });
-
 export interface MoodHint {
   readonly mood: Mood;
   readonly source: 'rules' | 'model';
@@ -60,12 +57,9 @@ export function useMoodHint({
   const ensureEngine = useCallback((): Promise<Engine> => {
     const existing = engineRef.current;
     if (existing !== null) return existing;
-    // ONNX-воркер с wasm весит ≫ бюджета ADR-003, поэтому в прод-сборке он не
-    // бандлится (`import.meta.env.DEV` вырезает ветку): там подсказка идёт на
-    // T0-правилах, а модель подключается при хостинге wasm со своего origin.
-    const created = import.meta.env.DEV
-      ? import('@/ml/engine').then((module) => module.createModelEngine())
-      : Promise.resolve(NOOP_ENGINE);
+    // ONNX-воркер с ORT-рантаймом — отдельный ленивый чанк сборки; грузится
+    // только после согласия и первого анализа, не на первый экран.
+    const created = import('@/ml/engine').then((module) => module.createModelEngine());
     engineRef.current = created;
     return created;
   }, []);

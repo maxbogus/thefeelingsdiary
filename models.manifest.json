@@ -2,7 +2,8 @@
   "schemaVersion": 1,
   "budget": {
     "wasmGzipBytes": 1258291,
-    "comment": "1.2 MiB gzip суммарно на все wasm-ассеты (ADR-003)"
+    "wasmLazyGzipBytes": 8388608,
+    "comment": "eager-wasm ≤1.2 MiB gzip; lazy (ORT-рантайм) ≤8 MiB gzip — грузится только после согласия (ADR-003, TFD-2.4)"
   },
   "origin": {
     "weights": "/models",

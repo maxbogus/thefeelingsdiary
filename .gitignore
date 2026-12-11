@@ -33,6 +33,9 @@ models/
 *.safetensors
 *.bin
 
+# ORT runtime vendored for the bundle (copied from onnxruntime-web; TFD-2.4)
+src/ml/vendor/
+
 # editors & OS
 .DS_Store
 .idea/

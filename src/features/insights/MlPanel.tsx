@@ -13,6 +13,8 @@ export interface MlPanelProps {
   /** `null` — ещё не спрашивали. */
   readonly consent: MlConsent | null;
   readonly sizeLabel: string;
+  /** Размер одноразовой загрузки ORT-рантайма; `undefined` — не показывать. */
+  readonly runtimeLabel?: string;
   readonly onAllow: () => void;
   readonly onRefuse: () => void;
   readonly onDisable: () => void;
@@ -21,6 +23,7 @@ export interface MlPanelProps {
 export function MlPanel({
   consent,
   sizeLabel,
+  runtimeLabel,
   onAllow,
   onRefuse,
   onDisable,
@@ -38,6 +41,11 @@ export function MlPanel({
             Модель настроения (~{sizeLabel}) считается в браузере и никуда не отправляется.
             Загрузить её?
           </p>
+          {runtimeLabel === undefined ? null : (
+            <p className="ml-panel__text">
+              Рантайм WebAssembly (~{runtimeLabel}) скачается один раз.
+            </p>
+          )}
           <div className="ml-panel__actions">
             <button type="button" className="button" onClick={onAllow}>
               Разрешить

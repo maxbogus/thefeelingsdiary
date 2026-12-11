@@ -6,5 +6,6 @@ yarn.lock
 docs
 models
 tools
+src/ml/vendor
 playwright-report
 test-results

@@ -14,6 +14,7 @@ const IGNORED = [
   'test-results',
   'models',
   '**/.venv/**',
+  'src/ml/vendor',
 ];
 
 export default tseslint.config(
