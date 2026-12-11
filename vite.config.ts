@@ -186,6 +186,13 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    // Threaded ONNX-wasm требует SharedArrayBuffer → cross-origin isolation.
+    // В проде эти заголовки ставит nginx (ADR-003); в dev — здесь, иначе модель
+    // в dev молча спускается на T0. Только same-origin ресурсы, CORP не нужен.
+    headers: {
+      'Cross-Origin-Opener-Policy': 'same-origin',
+      'Cross-Origin-Embedder-Policy': 'require-corp',
+    },
   },
   build: {
     target: 'es2022',
