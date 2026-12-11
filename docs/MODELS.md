@@ -28,6 +28,22 @@
 Размеры — фактические, из `huggingface.co/api/models/<id>?blobs=true`
 (проверено 2026-12-06), а не оценки «на глаз».
 
+### `mood` — конвертация TFD-2.1 (фактические артефакты)
+
+| Артефакт | dtype | Размер | sha256 |
+|---|---|---|---|
+| `mood/model_int8.onnx` | int8 (dynamic, QInt8) | 29 365 824 Б (29.4 МБ) | `0914d78194d40d51a4e189fcab68b8532206b9fdfd4e40ffe703da6fb9928843` |
+| `mood/model_fp16.onnx` | fp16 (`keep_io_types`) | 58 499 872 Б (58.5 МБ) | `ae9fed568725e6fec68ff152fab379d58ea776663f504d0700ee0a28d4ff7a87` |
+
+- Модель: `seara/rubert-tiny2-russian-sentiment`, revision
+  `ad9be38671d4444945734cce7cdaadacc5002cc4` (MIT), opset 17.
+- Метки (`id2label`): `0=neutral`, `1=positive`, `2=negative`.
+- Пайплайн: `tools/model-export` (uv + optimum), `uv run python export_onnx.py`.
+- Воспроизведено на torch 2.5.1+cpu, optimum 1.27.0, transformers 4.49.0:
+  повторный прогон даёт те же sha256 (int8 — dynamic quantization, fp16 —
+  `onnxruntime.transformers.float16`, `keep_io_types`).
+- Токенизатор (`vocab.txt`/`tokenizer.json`) — отдельным паком в TFD-2.2.
+
 ## Токенизация (влияет на cap)
 
 | Модель | симв/токен (RU) | Символов в 512 токенах | `[UNK]` |
@@ -41,7 +57,7 @@
 ## Как добавить пак
 
 ```bash
-# 1. Конвертация (uv + optimum) — скрипт появится в TFD-2.1
+# 1. Конвертация: cd tools/model-export && uv sync && uv run python export_onnx.py
 # 2. Положить артефакт в models/<pack>/<file>
 # 3. Посчитать sha256 и внести запись в models.manifest.json
 sha256sum models/mood/model_int8.onnx

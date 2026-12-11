@@ -361,3 +361,17 @@ US-1 и тесту паритета), `TFD-1.29` (соцссылки футер�
 `TFD-1.15` закрывается после приёмки таблицы в `docs/METRICS.md`. Прогон корпуса
 через gigachat (разметка/синтетика для калибровки T0/модели) — отдельная задача
 TaskHub; API-пример — `~/Repositories/lawcopilot`.
+
+## Итерация: ONNX-конвертация модели настроения (2026-12-11, TFD-2.1)
+
+- `tools/model-export/` — изолированный uv-тулчейн (uv + optimum): `seara/rubert-tiny2-russian-sentiment`
+  (rev `ad9be38…`, MIT, `BertForSequenceClassification`, метки 0=neutral/1=positive/2=negative)
+  → ONNX `int8` (dynamic QInt8, WASM) и `fp16` (`onnxruntime.transformers.float16`, `keep_io_types`, WebGPU).
+  Скрипт `export_onnx.py` печатает sha256/размеры.
+- Артефакты в `models/mood/` (gitignored): int8 29 365 824 Б, fp16 58 499 872 Б; оба грузятся в
+  onnxruntime и выдают логиты `(1,3)`. Воспроизводимость: повторный прогон → те же sha256
+  (torch 2.5.1+cpu, optimum 1.27.0, transformers 4.49.0, opset 17).
+- `models.manifest.json` — два пака (`mood` int8, `mood-fp16`) с revision+sha256; `make assets-check`
+  зелёный (sha256 ok, без файлов-сирот).
+- `docs/MODELS.md` — фактические артефакты/sha256/метки/версии; NOTICE — revision+атрибуция.
+- Токенизатор (`vocab.txt`/`tokenizer.json`) — отдельным паком в TFD-2.2 (сюда не входит).

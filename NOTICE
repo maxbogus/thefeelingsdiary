@@ -28,7 +28,7 @@
 
 | Пак | Модель | Лицензия | Примечание |
 |---|---|---|---|
-| `mood` | `cointegrated/rubert-tiny2` + `seara/rubert-tiny2-russian-sentiment` | MIT | конвертация в ONNX выполняется нами (`TFD-2.1`), артефакты — с нашего origin |
+| `mood` | `cointegrated/rubert-tiny2` + `seara/rubert-tiny2-russian-sentiment` (revision `ad9be38…`) | MIT | ONNX int8/fp16 сконвертированы нами (`TFD-2.1`, `tools/model-export`), артефакты — с нашего origin |
 | `mood-multi` | `lxyuan/distilbert-base-multilingual-cased-sentiments-student` (конвертация Xenova) | Apache-2.0 | 3–9 `[UNK]` на русском — см. `docs/ADR-002` |
 | `semantic` | `sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2` | Apache-2.0 | |
 | `emotions` | GoEmotions-совместимая мультиязычная модель | **не подтверждена** | лицензия проверяется до реализации (`TFD-3.2`) |

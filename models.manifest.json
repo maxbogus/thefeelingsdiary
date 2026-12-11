@@ -8,5 +8,24 @@
     "weights": "/models",
     "policy": "allowRemoteModels=false; веса и wasm отдаются только с нашего origin"
   },
-  "packs": []
+  "packs": [
+    {
+      "id": "mood",
+      "modelId": "seara/rubert-tiny2-russian-sentiment",
+      "revision": "ad9be38671d4444945734cce7cdaadacc5002cc4",
+      "dtype": "int8",
+      "license": "MIT",
+      "sha256": "0914d78194d40d51a4e189fcab68b8532206b9fdfd4e40ffe703da6fb9928843",
+      "file": "mood/model_int8.onnx"
+    },
+    {
+      "id": "mood-fp16",
+      "modelId": "seara/rubert-tiny2-russian-sentiment",
+      "revision": "ad9be38671d4444945734cce7cdaadacc5002cc4",
+      "dtype": "fp16",
+      "license": "MIT",
+      "sha256": "ae9fed568725e6fec68ff152fab379d58ea776663f504d0700ee0a28d4ff7a87",
+      "file": "mood/model_fp16.onnx"
+    }
+  ]
 }

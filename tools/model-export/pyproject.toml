@@ -1,0 +1,25 @@
+[project]
+name = "tfd-model-export"
+version = "0.1.0"
+description = "ONNX-конвертация модели настроения для thefeelingsdiary (TFD-2.1)"
+readme = "README.md"
+requires-python = ">=3.11,<3.13"
+dependencies = [
+    "torch>=2.2,<2.6",
+    "transformers>=4.40,<4.50",
+    "optimum[exporters]>=1.20,<2",
+    "onnx>=1.16",
+    "onnxruntime>=1.18",
+    "huggingface-hub>=0.27",
+]
+
+[tool.uv]
+# CPU-конвертация (без GPU): CUDA-сборки torch не нужны.
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }

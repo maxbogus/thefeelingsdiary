@@ -13,6 +13,7 @@ const IGNORED = [
   'playwright-report',
   'test-results',
   'models',
+  '**/.venv/**',
 ];
 
 export default tseslint.config(
