@@ -29,6 +29,7 @@ interface RenderOptions {
   readonly selectedId?: string | null;
   readonly filter?: EntryFilter;
   readonly onFilterChange?: (filter: EntryFilter) => void;
+  readonly onCreate?: () => void;
   readonly onSelect?: (id: string) => void;
   readonly onDelete?: (id: string) => void;
 }
@@ -40,6 +41,7 @@ function renderList(options: RenderOptions = {}): void {
       selectedId={options.selectedId ?? null}
       filter={options.filter ?? EMPTY_FILTER}
       onFilterChange={options.onFilterChange ?? noop}
+      onCreate={options.onCreate ?? noop}
       onSelect={options.onSelect ?? noop}
       onDelete={options.onDelete ?? noop}
     />,
@@ -89,6 +91,15 @@ describe('EntryList', () => {
 
     await user.click(screen.getByRole('button', { name: /Открыть запись «запись»/ }));
     expect(onSelect).toHaveBeenCalledWith('запись');
+  });
+
+  it('открывает экран создания по кнопке «Создать запись» (TFD-1.40)', async () => {
+    const user = userEvent.setup();
+    const onCreate = vi.fn();
+    renderList({ onCreate });
+
+    await user.click(screen.getByRole('button', { name: 'Создать запись' }));
+    expect(onCreate).toHaveBeenCalledTimes(1);
   });
 
   it('дата входит в кликабельную область карточки (Fitts, TFD-1.21)', async () => {

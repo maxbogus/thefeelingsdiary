@@ -23,6 +23,8 @@ export interface EntryListProps {
   readonly selectedId: string | null;
   readonly filter: EntryFilter;
   readonly onFilterChange: (filter: EntryFilter) => void;
+  /** Открыть экран создания (мобильный вход в пикер настроения, TFD-1.40). */
+  readonly onCreate: () => void;
   readonly onSelect: (id: string) => void;
   readonly onDelete: (id: string) => void;
   /** Скроллер ленты: окно `.list__scroll` (свой вертикальный скролл). */
@@ -126,6 +128,7 @@ export function EntryList({
   selectedId,
   filter,
   onFilterChange,
+  onCreate,
   onSelect,
   onDelete,
   scrollRoot = null,
@@ -152,6 +155,13 @@ export function EntryList({
       {/* Поиск и фильтры висят над лентой и не скроллятся: сам скролл живёт
           в `.list__scroll`, поэтому шапка списка остаётся на месте. */}
       <div className="list__tools">
+        {/* Вход создания для мобильного каркаса: на десктопе (split) пикер
+            настроения всегда виден в панели редактора, поэтому кнопка скрыта
+            CSS и не дублирует создание (TFD-1.40). */}
+        <button type="button" className="button list__add" onClick={onCreate}>
+          Создать запись
+        </button>
+
         <SearchBox
           value={query}
           onChange={(value) => {

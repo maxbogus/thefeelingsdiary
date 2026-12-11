@@ -16,6 +16,7 @@ beforeEach(async () => {
     loading: false,
     lastDeleted: null,
     filter: EMPTY_FILTER,
+    screen: 'list',
   });
   globalThis.localStorage.clear();
 
@@ -158,15 +159,17 @@ describe('App', () => {
     expect(screen.queryByText('Запись удалена')).toBeNull();
   });
 
-  it('убирает кнопку создания из списка, действия бэкапа — в шапке (TFD-1.39)', async () => {
+  it('держит создание в списке на мобильном, без кнопки «Новая запись» (TFD-1.39/1.40)', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
-    // Кнопки «Новая запись» нет ни в шапке, ни в списке: создание — пикером.
+    // Кнопки «Новая запись» нет ни в шапке, ни в списке.
     expect(screen.queryByRole('button', { name: 'Новая запись' })).toBeNull();
+
+    // Вход создания — «Создать запись» в шапке списка (на десктопе скрыт CSS).
     const list = screen.getByRole('region', { name: 'Записи' });
-    expect(within(list).queryByRole('button', { name: 'Новая запись' })).toBeNull();
-    expect(document.querySelector('.list__add')).toBeNull();
+    const add = within(list).getByRole('button', { name: 'Создать запись' });
+    expect(add).toHaveClass('list__add');
     expect(document.querySelector('.fab')).toBeNull();
 
     // Действия бэкапа остаются в шапке (TFD-1.38).
@@ -206,6 +209,29 @@ describe('App', () => {
       expect(useDiary.getState().selectedId).toBeNull();
     });
     expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'list');
+  });
+
+  it('открывает экран создания из списка без пустой записи, настроение создаёт запись (TFD-1.40)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'list');
+
+    // Кнопка в списке переводит на экран создания, но запись ещё не создаётся.
+    await user.click(screen.getByRole('button', { name: 'Создать запись' }));
+
+    expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'editor');
+    expect(useDiary.getState().selectedId).toBeNull();
+    expect(useDiary.getState().entries).toHaveLength(0);
+
+    // Тап по настроению создаёт запись (US-3) и оставляет редактор открытым.
+    await user.click(screen.getByRole('button', { name: 'Хорошо' }));
+
+    expect(await screen.findByText('Без названия')).toBeVisible();
+    expect(useDiary.getState().entries).toHaveLength(1);
+    expect(useDiary.getState().selectedId).not.toBeNull();
+    expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'editor');
   });
 
   it('держит блок настроения в колонке редактора, а не в списке (US-3)', async () => {

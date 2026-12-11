@@ -58,9 +58,11 @@ export function App(): ReactElement {
   const lastDeleted = useDiary((state) => state.lastDeleted);
   const filter = useDiary((state) => state.filter);
   const setFilter = useDiary((state) => state.setFilter);
+  const screen = useDiary((state) => state.screen);
   const init = useDiary((state) => state.init);
   const refresh = useDiary((state) => state.refresh);
   const select = useDiary((state) => state.select);
+  const openCreate = useDiary((state) => state.openCreate);
   const createEntry = useDiary((state) => state.createEntry);
   const saveEntry = useDiary((state) => state.saveEntry);
   const removeEntry = useDiary((state) => state.removeEntry);
@@ -390,16 +392,13 @@ export function App(): ReactElement {
             </p>
           ) : null}
 
-          <div
-            className="shell__body"
-            data-layout="split"
-            data-screen={selected === null ? 'list' : 'editor'}
-          >
+          <div className="shell__body" data-layout="split" data-screen={screen}>
             <EntryList
               entries={entries}
               selectedId={selectedId}
               filter={filter}
               onFilterChange={setFilter}
+              onCreate={openCreate}
               onSelect={handleSelect}
               scrollRoot={scrollRoot}
               listRef={setScrollRoot}
@@ -411,6 +410,19 @@ export function App(): ReactElement {
             <div className="shell__editor">
               {selected === null ? (
                 <>
+                  {/* Возврат из экрана создания в список — только на мобильном
+                    каркасе (на десктопе обе панели видны, `screen` их не прячет). */}
+                  <div className="create-back">
+                    <button
+                      type="button"
+                      className="link"
+                      onClick={() => {
+                        select(null);
+                      }}
+                    >
+                      ← К списку
+                    </button>
+                  </div>
                   {/* Настроение — первый шаг создания: отсюда запись появляется
                     одним касанием (US-3). Блок живёт у редактора, а не в списке. */}
                   <div className="quick">
@@ -420,7 +432,7 @@ export function App(): ReactElement {
                       Записи хранятся на этом устройстве и никуда не отправляются.
                     </p>
                   </div>
-                  <p className="empty">Выберите запись слева или создайте новую.</p>
+                  <p className="empty empty--desktop">Выберите запись слева или создайте новую.</p>
                 </>
               ) : (
                 <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>

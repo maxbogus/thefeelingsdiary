@@ -94,3 +94,26 @@ test('миграция старого дневника на фикстуре', a
   await expect(page.getByText(/Перенесено записей: 1/)).toBeVisible();
   await expect(page.locator('.entry__title').filter({ hasText: 'Старая запись' })).toBeVisible();
 });
+
+test.describe('мобильный каркас (≤860px)', () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  test('создаёт запись из экрана создания и возвращается к списку (TFD-1.40)', async ({ page }) => {
+    await openDiary(page);
+
+    // Вход создания виден в списке (на десктопе он скрыт CSS).
+    await page.getByRole('button', { name: 'Создать запись', exact: true }).click();
+
+    // Экран создания: пикер настроения на месте, пустая запись ещё не создана.
+    await page.getByRole('button', { name: 'Хорошо', exact: true }).click();
+
+    // Запись создалась и открылся редактор.
+    const editor = page.getByRole('region', { name: 'Редактор записи' });
+    await expect(editor).toBeVisible();
+    await expect(page.locator('.entry')).toHaveCount(1);
+
+    // «← К списку» возвращает к истории.
+    await editor.getByRole('button', { name: '← К списку' }).click();
+    await expect(page.getByRole('region', { name: 'Записи' })).toBeVisible();
+  });
+});

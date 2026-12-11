@@ -36,12 +36,19 @@ export interface DiaryState {
    * из-за фильтра, о котором пользователь забыл.
    */
   readonly filter: EntryFilter;
+  /**
+   * Экран одноколоночного (мобильного) каркаса (TFD-1.40). `editor` при
+   * `selectedId === null` — экран создания с пикером настроения. На десктопе
+   * (split) обе панели видны, но `data-screen` всё равно отражает намерение.
+   */
+  readonly screen: 'list' | 'editor';
 
   // Свойства-функции, а не методы: иначе strictTypeChecked ругается на
   // unbound-method при передаче `store.init` в эффект.
   readonly init: (repo: EntriesRepo) => Promise<void>;
   readonly refresh: () => Promise<void>;
   readonly select: (id: string | null) => void;
+  readonly openCreate: () => void;
   readonly setFilter: (filter: EntryFilter) => void;
   readonly createEntry: (mood: Mood | null) => Promise<string | null>;
   readonly saveEntry: (id: string, patch: EntryPatch) => Promise<void>;
@@ -65,6 +72,7 @@ export const useDiary = create<DiaryState>()((set, get) => ({
   selectedId: null,
   lastDeleted: null,
   filter: EMPTY_FILTER,
+  screen: 'list',
 
   async init(repo) {
     set({ repo, loading: true, error: null });
@@ -89,7 +97,13 @@ export const useDiary = create<DiaryState>()((set, get) => ({
   },
 
   select(id) {
-    set({ selectedId: id });
+    set({ selectedId: id, screen: id === null ? 'list' : 'editor' });
+  },
+
+  openCreate() {
+    // Пустой экран редактора: пикер настроения — первый шаг (US-3), но запись
+    // появляется только по тапу по настроению, а не от самой кнопки (TFD-1.40).
+    set({ selectedId: null, screen: 'editor' });
   },
 
   setFilter(filter) {
@@ -102,7 +116,12 @@ export const useDiary = create<DiaryState>()((set, get) => ({
 
     try {
       const entry = await withQuotaGuard(() => repo.create({ mood }));
-      set((state) => ({ entries: [entry, ...state.entries], selectedId: entry.id, error: null }));
+      set((state) => ({
+        entries: [entry, ...state.entries],
+        selectedId: entry.id,
+        screen: 'editor',
+        error: null,
+      }));
       return entry.id;
     } catch (error) {
       set({ error: describeError(error) });
@@ -139,6 +158,9 @@ export const useDiary = create<DiaryState>()((set, get) => ({
       set((state) => ({
         entries: state.entries.filter((entry) => entry.id !== id),
         selectedId: state.selectedId === id ? null : state.selectedId,
+        // Удалили открытую запись — возвращаемся к списку, а не к пустому
+        // экрану редактора (TFD-1.40).
+        screen: state.selectedId === id ? 'list' : state.screen,
         lastDeleted: deleted,
       }));
     } catch (error) {
@@ -160,6 +182,7 @@ export const useDiary = create<DiaryState>()((set, get) => ({
         ),
         lastDeleted: null,
         selectedId: restored.id,
+        screen: 'editor',
         error: null,
       }));
       return restored.id;
