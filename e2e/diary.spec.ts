@@ -15,7 +15,7 @@ async function openDiary(page: Page): Promise<void> {
 test('создаёт, редактирует и переживает reload (CRUD)', async ({ page }) => {
   await openDiary(page);
 
-  await page.getByRole('button', { name: 'Новая запись' }).first().click();
+  await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
   const editor = page.getByRole('region', { name: 'Редактор записи' });
   await expect(editor).toBeVisible();
 
@@ -33,7 +33,7 @@ test('создаёт, редактирует и переживает reload (CRU
 test('удаляет запись', async ({ page }) => {
   await openDiary(page);
 
-  await page.getByRole('button', { name: 'Новая запись' }).first().click();
+  await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
   await expect(page.locator('.entry')).toHaveCount(1);
 
   await page
@@ -47,7 +47,7 @@ test('удаляет запись', async ({ page }) => {
 test('поиск находит запись по слову из тела', async ({ page }) => {
   await openDiary(page);
 
-  await page.getByRole('button', { name: 'Новая запись' }).first().click();
+  await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
   const editor = page.getByRole('region', { name: 'Редактор записи' });
   await editor.getByRole('textbox', { name: 'Заголовок записи' }).fill('Кошка');
   await editor.locator('.prose').click();

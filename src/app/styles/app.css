@@ -312,27 +312,6 @@
   gap: var(--space-2);
 }
 
-/* Создание записи — в шапке списка, вместо «+» в шапке каркаса (TFD-1.29). */
-.list__add {
-  align-self: flex-start;
-  font: var(--type-button);
-  padding: 8px 14px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--color-text);
-  color: #ffffff;
-  cursor: pointer;
-}
-
-.list__add:hover {
-  opacity: 0.9;
-}
-
-.list__add:focus-visible {
-  outline: 2px solid var(--color-text);
-  outline-offset: 2px;
-}
-
 /* Единственный вертикальный скроллер ленты: записи едут под липкими
    заголовками месяца/дня, а поиск с фильтрами остаются сверху. */
 .list__scroll {

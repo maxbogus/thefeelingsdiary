@@ -68,7 +68,7 @@ describe('App', () => {
     expect(screen.queryByText('Перенос старого дневника')).toBeNull();
   });
 
-  it('показывает бренд старого сайта и создаёт запись кнопкой «Новая запись» (TFD-1.17)', async () => {
+  it('показывает бренд старого сайта и создаёт запись из пикера (TFD-1.17)', async () => {
     const user = userEvent.setup();
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
@@ -76,10 +76,10 @@ describe('App', () => {
     // Шапка повторяет исходный сайт: «Feelings diary» в тулбаре.
     expect(screen.getByText('Feelings diary')).toBeVisible();
 
-    // Создание записи — одна кнопка в шапке списка (заменила «+»/FAB, TFD-1.29).
-    const createButtons = screen.getAllByRole('button', { name: 'Новая запись' });
-    expect(createButtons).toHaveLength(1);
-    await user.click(createButtons[0]!);
+    // Отдельной кнопки создания в списке нет (TFD-1.39): создание — тапом по
+    // настроению/«Без настроения» в пикере панели редактора (US-3).
+    expect(screen.queryByRole('button', { name: 'Новая запись' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Без настроения' }));
 
     expect(await screen.findByText('Без названия')).toBeVisible();
     expect(useDiary.getState().entries).toHaveLength(1);
@@ -141,7 +141,7 @@ describe('App', () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
-    await user.click(screen.getByRole('button', { name: 'Новая запись' }));
+    await user.click(screen.getByRole('button', { name: 'Без настроения' }));
     await screen.findByText('Без названия');
     expect(useDiary.getState().entries).toHaveLength(1);
 
@@ -158,18 +158,21 @@ describe('App', () => {
     expect(screen.queryByText('Запись удалена')).toBeNull();
   });
 
-  it('держит создание в списке, а действия бэкапа — в шапке (TFD-1.29)', async () => {
+  it('убирает кнопку создания из списка, действия бэкапа — в шапке (TFD-1.39)', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
-    // «+» больше нет в шапке: создание — кнопкой в списке (видна и на мобильном).
+    // Кнопки «Новая запись» нет ни в шапке, ни в списке: создание — пикером.
+    expect(screen.queryByRole('button', { name: 'Новая запись' })).toBeNull();
+    const list = screen.getByRole('region', { name: 'Записи' });
+    expect(within(list).queryByRole('button', { name: 'Новая запись' })).toBeNull();
+    expect(document.querySelector('.list__add')).toBeNull();
+    expect(document.querySelector('.fab')).toBeNull();
+
+    // Действия бэкапа остаются в шапке (TFD-1.38).
     const bar = document.querySelector<HTMLElement>('.app-bar');
     expect(bar).not.toBeNull();
-    expect(within(bar!).queryByRole('button', { name: 'Новая запись' })).toBeNull();
-
-    const list = screen.getByRole('region', { name: 'Записи' });
-    expect(within(list).getByRole('button', { name: 'Новая запись' })).toBeVisible();
-    expect(document.querySelector('.fab')).toBeNull();
+    expect(within(bar!).getByRole('button', { name: /Сохранить копию/ })).toBeVisible();
   });
 
   it('чип фильтра не создаёт запись, а включает фильтр (TFD-1.31)', async () => {
@@ -191,7 +194,7 @@ describe('App', () => {
     expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'list');
     expect(document.querySelector('.shell__body')).toHaveAttribute('data-layout', 'split');
 
-    await user.click(screen.getByRole('button', { name: 'Новая запись' }));
+    await user.click(screen.getByRole('button', { name: 'Хорошо' }));
     await screen.findByText('Без названия');
 
     expect(useDiary.getState().selectedId).not.toBeNull();

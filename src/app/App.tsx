@@ -403,9 +403,6 @@ export function App(): ReactElement {
               onSelect={handleSelect}
               scrollRoot={scrollRoot}
               listRef={setScrollRoot}
-              onCreate={() => {
-                void createEntry(null);
-              }}
               onDelete={(id) => {
                 void removeEntry(id);
               }}

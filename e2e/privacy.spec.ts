@@ -44,7 +44,7 @@ test('офлайн-старт: приложение поднимается бе�
   await expect(page.getByRole('heading', { name: 'Feelings diary' })).toBeVisible();
 
   // Создание записи офлайн — чисто локальная операция (IndexedDB).
-  await page.getByRole('button', { name: 'Новая запись' }).first().click();
+  await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
   await expect(page.locator('.entry')).toHaveCount(1);
 
   await context.setOffline(false);
