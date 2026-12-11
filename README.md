@@ -37,6 +37,7 @@ Pages (`TFD-1.14`). Реестр задач — TaskHub, проект `thefeelin
 | `docs/ADR-003-wasm-boundaries.md`        | что грузим как WASM, бюджет ассетов, CSP, эксперименты Argon2/sqlite                  |
 | `docs/ADR-004-origin-and-legacy-data.md` | origin и доступ к старым записям, правила миграции, выбор валидации                   |
 | `docs/ADR-005-list-rendering.md`         | лента: окно `PAGE_SIZE`, `content-visibility`, замеры и порог для виртуализации       |
+| `docs/METRICS.md`                        | корпусная статистика длин и валидация порогов «60 символов» / cap 2800 (TFD-1.15)     |
 | `docs/MIGRATION.md`                      | runbook: забрать записи, проверить перенос, откатить, выкатить                        |
 | `docs/HANDOFF.md`                        | состояние работ и следующий шаг                                                       |
 | `LICENSE`                                | лицензия MIT на код проекта                                                           |

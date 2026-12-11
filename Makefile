@@ -13,7 +13,8 @@ GITLEAKS ?= gitleaks
 
 .PHONY: help node-check install dev build preview lint lint-critical lint-fix \
         format format-check type-check test test-coverage e2e check ci-critical \
-        secrets-scan assets-check bundle-check styles-check privacy-check pwa-check clean
+        secrets-scan assets-check bundle-check styles-check privacy-check pwa-check \
+        metrics metrics-check clean
 
 help: ## Список целей
 	@printf "\n\033[1mthefeelingsdiary\033[0m — локальный дневник чувств\n\n"
@@ -63,9 +64,9 @@ test-coverage: ## Vitest с покрытием
 e2e: node-check build ## Playwright e2e: CRUD/поиск/миграция/0 cross-origin/офлайн (TFD-1.13)
 	$(YARN) e2e
 
-check: lint type-check test build assets-check bundle-check styles-check privacy-check pwa-check ## Полная локальная проверка (собирает dist)
+check: lint type-check test build assets-check bundle-check styles-check privacy-check pwa-check metrics-check ## Полная локальная проверка (собирает dist)
 
-ci-critical: node-check lint-critical format-check type-check styles-check privacy-check pwa-check ## Быстрый гейт (pre-push, < 30 с)
+ci-critical: node-check lint-critical format-check type-check styles-check privacy-check pwa-check metrics-check ## Быстрый гейт (pre-push, < 30 с)
 
 secrets-scan: ## gitleaks по индексированным изменениям
 	@if command -v $(GITLEAKS) >/dev/null 2>&1; then \
@@ -91,3 +92,15 @@ pwa-check: ## PWA: манифест installable, service worker, link rel=manife
 
 clean: ## Удалить артефакты сборки
 	rm -rf dist coverage node_modules/.vite .vite
+
+metrics: ## Пересчитать docs/METRICS.md по корпусу (CORPUS=<dir> или LEGACY=<file>)
+	@if [ -n "$(CORPUS)" ]; then \
+	  node scripts/metrics.mjs --corpus "$(CORPUS)" --write docs/METRICS.md; \
+	elif [ -n "$(LEGACY)" ]; then \
+	  node scripts/metrics.mjs --legacy "$(LEGACY)" --write docs/METRICS.md; \
+	else \
+	  echo "✗ Укажите CORPUS=<dir> (Telegram-экспорты) или LEGACY=<file.json>"; exit 1; \
+	fi
+
+metrics-check: ## Детерминизм метрик и docs/METRICS.md (TFD-1.15)
+	node scripts/metrics.mjs --check
