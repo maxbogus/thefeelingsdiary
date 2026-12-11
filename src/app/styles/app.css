@@ -1016,10 +1016,17 @@
   box-shadow: var(--shadow-fab);
 }
 
+/* Заголовок-переключатель: панель по умолчанию свёрнута (`<details>` без
+   `open`), сырые числа раскрываются кликом по summary. */
 .dev-panel__title {
-  margin: 0 0 var(--space-2);
+  margin: 0;
   font: var(--type-p);
   color: var(--color-text);
+  cursor: pointer;
+}
+
+.dev-panel details[open] .dev-panel__title {
+  margin-bottom: var(--space-2);
 }
 
 .dev-panel__grid {

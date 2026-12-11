@@ -29,16 +29,22 @@ function formatBool(value: boolean | null): string {
 }
 
 export function DevPanel({ mlState }: DevPanelProps): ReactElement {
+  // Свёрнута по умолчанию: заголовок всегда виден, сырые числа пробы —
+  // только по клику (не занимает угол экрана во время работы).
   return (
     <aside className="dev-panel" aria-label="ML capability probe">
-      {mlState === null ? (
-        <p className="dev-panel__title">ML probe: ожидание…</p>
-      ) : (
-        <>
-          <p className="dev-panel__title">
-            ML probe: ступень <strong>{mlState.tier}</strong>
-            {mlState.downgraded === null ? '' : ` · причина: ${mlState.downgraded}`}
-          </p>
+      <details>
+        <summary className="dev-panel__title">
+          {mlState === null ? (
+            'ML probe: ожидание…'
+          ) : (
+            <>
+              ML probe: ступень <strong>{mlState.tier}</strong>
+              {mlState.downgraded === null ? '' : ` · причина: ${mlState.downgraded}`}
+            </>
+          )}
+        </summary>
+        {mlState === null ? null : (
           <dl className="dev-panel__grid">
             <dt>WebGPU</dt>
             <dd>{formatBool(mlState.probe.gpu)}</dd>
@@ -59,8 +65,8 @@ export function DevPanel({ mlState }: DevPanelProps): ReactElement {
             <dt>decidedAt</dt>
             <dd>{mlState.decidedAt}</dd>
           </dl>
-        </>
-      )}
+        )}
+      </details>
     </aside>
   );
 }
