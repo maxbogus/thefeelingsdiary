@@ -3,6 +3,8 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { emptyDoc, type Entry } from '@/entities/entry/schema';
 import { EntryEditor } from '@/features/editor/EntryEditor';
+import { sha256Hex } from '@/ml/hash';
+import { PACKS } from '@/ml/packs';
 
 /**
  * Автосейв проверяем на реальных таймерах: `vi.useFakeTimers()` конфликтует с
@@ -155,5 +157,45 @@ describe('EntryEditor', () => {
 
     await user.click(screen.getByRole('button', { name: 'Удалить' }));
     expect(onDelete).toHaveBeenCalledTimes(1);
+  });
+
+  it('показывает подсказку из кэша и применяет настроение (TFD-2.4)', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    const text = 'хороший день';
+    const analysis = {
+      textHash: await sha256Hex(text),
+      source: 'model' as const,
+      mood: 'good' as const,
+      confidence: 0.9,
+      provenance: {
+        model: PACKS.mood.modelId,
+        revision: PACKS.mood.revision,
+        dtype: PACKS.mood.manifestDtype,
+      },
+      createdAt: '2026-12-11T09:00:00.000Z',
+    };
+    render(
+      <EntryEditor
+        entry={makeEntry({ text, mood: null, analysis })}
+        consent="granted"
+        tier="T1"
+        onSave={onSave}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    // Кэш-хит: подсказка появляется после idle, без обращения к воркеру.
+    expect(await screen.findByText(/Похоже на «Хорошо»/, {}, { timeout: 3000 })).toBeVisible();
+    expect(screen.getByText('модель')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Применить' }));
+
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith({ mood: 'good' });
+    }, AUTOSAVE_WAIT);
+    // После применения настроение задано — подсказка исчезает.
+    expect(screen.queryByText(/Похоже на/)).not.toBeInTheDocument();
   });
 });

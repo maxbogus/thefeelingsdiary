@@ -470,6 +470,8 @@ export function App(): ReactElement {
                   <EntryEditor
                     key={selected.id}
                     entry={selected}
+                    consent={consent}
+                    tier={mlState?.tier ?? 'T0'}
                     onSave={(patch) => {
                       void saveEntry(selected.id, patch);
                     }}

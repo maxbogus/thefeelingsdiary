@@ -2,8 +2,12 @@ import { Placeholder } from '@tiptap/extensions/placeholder';
 import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
-import type { Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
+import type { Analysis, Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
+import { MoodHint } from '@/features/insights/MoodHint';
+import { useMoodHint } from '@/features/insights/useMoodHint';
 import { MoodPicker } from '@/features/mood/MoodPicker';
+import type { MlConsent } from '@/ml/consent';
+import type { MlTier } from '@/ml/probe';
 
 /**
  * Редактор записи (TFD-1.5): паритет тулбара старого сайта
@@ -20,6 +24,7 @@ export interface EntryEditorPatch {
   title?: string;
   mood?: Mood | null;
   doc?: TipTapDoc;
+  analysis?: Analysis;
 }
 
 export interface EntryEditorProps {
@@ -27,6 +32,10 @@ export interface EntryEditorProps {
   readonly onSave: (patch: EntryEditorPatch) => void;
   readonly onClose: () => void;
   readonly onDelete: () => void;
+  /** Согласие на локальный ML (TFD-2.4); `null` — ещё не спрашивали. */
+  readonly consent?: MlConsent | null;
+  /** Ступень compute-лестницы устройства (из `meta.mlState`). */
+  readonly tier?: MlTier;
 }
 
 interface ToolbarAction {
@@ -87,13 +96,30 @@ const ACTIONS: readonly ToolbarAction[] = [
   },
 ];
 
-export function EntryEditor({ entry, onSave, onClose, onDelete }: EntryEditorProps): ReactElement {
+export function EntryEditor({
+  entry,
+  onSave,
+  onClose,
+  onDelete,
+  consent = null,
+  tier = 'T0',
+}: EntryEditorProps): ReactElement {
   const [title, setTitle] = useState(entry.title);
   const [mood, setMood] = useState<Mood | null>(entry.mood);
   // `idle` — ничего не показываем: «Сохранено» на старте не сообщает ничего нового
   // локальному дневнику (TFD-1.26). Статус появляется только по делу.
   const [status, setStatus] = useState<'idle' | 'pending' | 'saved'>('idle');
   const [revision, setRevision] = useState(0);
+  // Подсказка настроения по сохранённой версии текста (TFD-2.4). Кэш анализа
+  // пишется отдельным патчем `{ analysis }` без debounce — это не правка текста.
+  const { hint, clearHint } = useMoodHint({
+    entry,
+    consent,
+    tier,
+    onAnalysis: (analysis) => {
+      onSave({ analysis });
+    },
+  });
   const pending = useRef<EntryEditorPatch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Через ref, а не напрямую: слушатели и cleanup ниже живут с пустыми зависимостями,
@@ -164,6 +190,11 @@ export function EntryEditor({ entry, onSave, onClose, onDelete }: EntryEditorPro
       // getJSON() отдаёт JSONContent (type?: string), а модель требует type: 'doc'.
       schedule({ doc: current.getJSON() as TipTapDoc });
     },
+    onBlur: () => {
+      // Blur — один из триггеров анализа (ADR-002): допишем патч до конца,
+      // чтобы подсказка считалась по сохранённой версии текста.
+      flushRef.current();
+    },
     onSelectionUpdate: () => {
       setRevision((value) => value + 1);
     },
@@ -205,6 +236,19 @@ export function EntryEditor({ entry, onSave, onClose, onDelete }: EntryEditorPro
           schedule({ mood: next });
         }}
       />
+
+      {hint !== null && mood === null ? (
+        <MoodHint
+          mood={hint.mood}
+          source={hint.source}
+          onApply={() => {
+            const next = hint.mood;
+            setMood(next);
+            schedule({ mood: next });
+            clearHint();
+          }}
+        />
+      ) : null}
 
       <div className="toolbar" role="toolbar" aria-label="Форматирование">
         {ACTIONS.map((action) => (

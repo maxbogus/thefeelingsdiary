@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { EMPTY_FILTER, type EntryFilter } from '@/entities/entry/filter';
-import type { Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
+import type { Analysis, Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
 import type { EntriesRepo } from '@/storage/entries-repo';
 import { StorageQuotaError, withQuotaGuard } from '@/storage/quota';
 
@@ -16,6 +16,7 @@ export interface EntryPatch {
   title?: string;
   mood?: Mood | null;
   doc?: TipTapDoc;
+  analysis?: Analysis;
 }
 
 export interface DiaryState {

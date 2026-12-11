@@ -398,6 +398,30 @@
   gap: var(--space-3);
 }
 
+/* Подсказка настроения у редактора (TFD-2.4): тихая строка под пикером.
+   Источник (правила/модель) — мелким шрифтом, чтобы не спорить с настроением. */
+.mood-hint {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0 0;
+  font: var(--type-entry-text);
+  color: var(--color-text-muted);
+}
+
+.mood-hint__source {
+  padding: 1px 6px;
+  border-radius: 999px;
+  border: 1px solid var(--color-border);
+  font: var(--type-date);
+  color: var(--color-text-faint);
+}
+
+.mood-hint__apply {
+  margin-left: auto;
+}
+
 /* ---------- фильтры списка (TFD-1.31) ---------- */
 
 .filters {

@@ -3,6 +3,7 @@ import {
   EntrySchema,
   docToPlaintext,
   emptyDoc,
+  type Analysis,
   type Entry,
   type Mood,
   type TipTapDoc,
@@ -30,6 +31,7 @@ export interface EntryPatch {
   title?: string;
   mood?: Mood | null;
   doc?: TipTapDoc;
+  analysis?: Analysis;
 }
 
 export interface EntriesRepo {
@@ -112,6 +114,7 @@ export function createEntriesRepo(db: IDBPDatabase<TfdDatabase>): EntriesRepo {
         doc,
         text: docToPlaintext(doc),
         updatedAt: new Date().toISOString(),
+        ...(patch.analysis === undefined ? {} : { analysis: patch.analysis }),
       };
       assertValid(next);
       await db.put('entries', next);
