@@ -11,3 +11,21 @@
   `bench-results/browser.json`). Источник истины для порога live-подсказок.
 
 Обе дорожки используют один и тот же порог и формат метрик (`src/ml/bench.ts`).
+
+## Airflow-трек (TFD-2.5.4)
+
+Воспроизводимый прогон под оркестратором Airflow + MLflow (локальный стек,
+без внешней сети):
+
+```bash
+make bench-airflow          # airflow-init + postgres/mlflow/webserver/scheduler
+make bench-airflow-trigger  # ручной запуск DAG bench_dag
+make bench-airflow-down     # остановить стек
+```
+
+DAG `dags/bench_dag.py` гоняет те же конфигурации, что и вручную: CPU q8 / CPU fp16
+(в scheduler-контейнере, `onnxruntime`), GPU fp16 и браузерный прогон — через
+ShortCircuit-гейты (пропускаются, если нет CUDA/Node). Результаты пишутся в
+`bench-results/*.json`, прогон логируется в MLflow
+(`MLFLOW_TRACKING_URI=http://localhost:5002`, эксперимент `thefeelingsdiary-bench`).
+UI Airflow — `http://localhost:8090` (admin / admin по умолчанию).

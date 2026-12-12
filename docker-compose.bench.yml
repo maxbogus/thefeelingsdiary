@@ -1,0 +1,177 @@
+# docker-compose.bench.yml — стек воспроизводимого бенча инференса (TFD-2.5.4).
+#
+# Поднимает: PostgreSQL (метаданные Airflow), Airflow webserver+scheduler и
+# MLflow (трекинг прогонов). CPU-прогоны бенча (q8/fp16) исполняются внутри
+# scheduler-контейнера (onnxruntime в образе); GPU и браузерный прогон гейтятся
+# в DAG'е и рассчитаны на GPU-профиль/хостовое окружение.
+#
+# Запуск:
+#   make bench-airflow          # airflow-init (миграция+админ) + стек в фоне
+#   make bench-airflow-trigger  # ручной запуск bench_dag
+#   make bench-airflow-down     # остановить стек
+#
+# Локальный Executor (без Celery/Redis): DAG последовательный, очередь избыточна.
+# Bind-mount'ы: dags/scripts/models — read-only, bench-results — rw;
+# логи Airflow — внутри контейнера (docker compose logs).
+name: tfd-bench
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: tfd-bench-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-airflow}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-airflow}
+      POSTGRES_DB: ${POSTGRES_DB:-airflow}
+    volumes:
+      - postgres-db-volume:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD', 'pg_isready', '-U', '${POSTGRES_USER:-airflow}']
+      interval: 10s
+      retries: 5
+    restart: unless-stopped
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.16.0
+    container_name: tfd-bench-mlflow
+    command:
+      - mlflow
+      - server
+      - --host
+      - 0.0.0.0
+      - --port
+      - '5000'
+      - --backend-store-uri
+      - sqlite:////mlflow/mlflow.db
+      - --default-artifact-root
+      - /mlflow/artifacts
+    volumes:
+      - mlflow-data:/mlflow
+    ports:
+      - '${MLFLOW_PORT:-5002}:5000'
+    healthcheck:
+      test:
+        [
+          'CMD',
+          'python',
+          '-c',
+          "import urllib.request; urllib.request.urlopen('http://localhost:5000/health', timeout=2).read()",
+        ]
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+  airflow-init:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+      args:
+        AIRFLOW_UID: '${AIRFLOW_UID:-1000}'
+    container_name: tfd-bench-airflow-init
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      AIRFLOW_UID: '${AIRFLOW_UID:-1000}'
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-airflow}:${POSTGRES_PASSWORD:-airflow}@postgres:5432/${POSTGRES_DB:-airflow}
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/tfd/dags
+      AIRFLOW__WEBSERVER__RBAC: 'True'
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        set -e
+        echo "[init] миграция схемы БД..."
+        airflow db migrate 2>&1 | grep -v -E '(already up to date|Skipping|INFO\s)' || true
+        echo "[init] создание admin..."
+        airflow users create \
+          --username admin \
+          --firstname Admin \
+          --lastname User \
+          --role Admin \
+          --email admin@example.com \
+          --password "${AIRFLOW_ADMIN_PASSWORD:-admin}" \
+        2>&1 | grep -v 'already exists' || echo "[init] admin ready"
+        echo "[init] done"
+    restart: on-failure
+
+  airflow-webserver:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+      args:
+        AIRFLOW_UID: '${AIRFLOW_UID:-1000}'
+    container_name: tfd-bench-airflow-webserver
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW_UID: '${AIRFLOW_UID:-1000}'
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-airflow}:${POSTGRES_PASSWORD:-airflow}@postgres:5432/${POSTGRES_DB:-airflow}
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/tfd/dags
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'False'
+      AIRFLOW__CORE__DAG_FILE_PROCESSOR_TIMEOUT: 120
+      AIRFLOW__WEBSERVER__RBAC: 'True'
+      AIRFLOW__WEBSERVER__SECRET_KEY: ${AIRFLOW_WEBSERVER_SECRET_KEY:-please-change-me-in-production}
+    volumes:
+      - ./dags:/opt/tfd/dags:ro
+      - ./scripts:/opt/tfd/scripts:ro
+      - ./models:/opt/tfd/models:ro
+    ports:
+      - '${AIRFLOW_WEBSERVER_PORT:-8090}:8080'
+    command: webserver
+    healthcheck:
+      test: ['CMD', 'curl', '-f', 'http://localhost:8080/health']
+      interval: 15s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+
+  airflow-scheduler:
+    build:
+      context: .
+      dockerfile: Dockerfile.airflow
+      args:
+        AIRFLOW_UID: '${AIRFLOW_UID:-1000}'
+    container_name: tfd-bench-airflow-scheduler
+    depends_on:
+      postgres:
+        condition: service_healthy
+      airflow-init:
+        condition: service_completed_successfully
+    environment:
+      AIRFLOW_UID: '${AIRFLOW_UID:-1000}'
+      AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-airflow}:${POSTGRES_PASSWORD:-airflow}@postgres:5432/${POSTGRES_DB:-airflow}
+      AIRFLOW__CORE__EXECUTOR: LocalExecutor
+      AIRFLOW__CORE__LOAD_EXAMPLES: 'False'
+      AIRFLOW__CORE__DAGS_FOLDER: /opt/tfd/dags
+      AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: 'False'
+      AIRFLOW__CORE__DAG_FILE_PROCESSOR_TIMEOUT: 120
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      TFD_MLFLOW: '1'
+      TFD_BENCH_RESULTS: /opt/tfd/bench-results
+    volumes:
+      - ./dags:/opt/tfd/dags:ro
+      - ./scripts:/opt/tfd/scripts:ro
+      - ./models:/opt/tfd/models:ro
+      - ./bench-results:/opt/tfd/bench-results:rw
+    command: scheduler
+    healthcheck:
+      test: ['CMD-SHELL', 'airflow jobs check --job-type SchedulerJob --hostname $(hostname)']
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  postgres-db-volume:
+  mlflow-data:

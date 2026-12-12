@@ -141,6 +141,11 @@ make dev                                    # http://localhost:5173
 # 2. Dev-панель «Бенч инференса» → «Прогнать бенч» → «Скопировать Markdown».
 ```
 
+Оркестрованный прогон (Airflow + MLflow, TFD-2.5.4) — те же конфигурации
+гоняет DAG `dags/bench_dag.py` (CPU q8/fp16 в контейнере, GPU и браузер — по
+ShortCircuit-гейтам): `make bench-airflow && make bench-airflow-trigger`.
+Результаты — те же `bench-results/*.json`, трекинг — MLflow на `:5002`.
+
 Без весов прогон отдаст ошибку загрузки движка — числа без реальных ONNX-паков
 не записываются.
 

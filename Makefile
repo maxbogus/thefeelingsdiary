@@ -14,7 +14,7 @@ GITLEAKS ?= gitleaks
 .PHONY: help node-check install dev build preview lint lint-critical lint-fix \
         format format-check type-check test test-coverage e2e check ci-critical \
         secrets-scan assets-check bundle-check styles-check golden-check privacy-check pwa-check \
-        metrics metrics-check clean
+        metrics metrics-check bench-airflow bench-airflow-trigger bench-airflow-down clean
 
 help: ## Список целей
 	@printf "\n\033[1mthefeelingsdiary\033[0m — локальный дневник чувств\n\n"
@@ -92,6 +92,16 @@ privacy-check: ## Приватность: 0 analytics, referrer no-referrer, CSP
 
 pwa-check: ## PWA: манифест installable, service worker, link rel=manifest (TFD-1.10)
 	node scripts/check-pwa.mjs
+
+bench-airflow: ## Поднять bench-стек Airflow+MLflow (TFD-2.5.4)
+	docker compose -f docker-compose.bench.yml up airflow-init
+	docker compose -f docker-compose.bench.yml up -d postgres mlflow airflow-webserver airflow-scheduler
+
+bench-airflow-trigger: ## Ручной запуск bench_dag в поднятом стеке (TFD-2.5.4)
+	docker compose -f docker-compose.bench.yml exec airflow-scheduler airflow dags trigger bench_dag
+
+bench-airflow-down: ## Остановить bench-стек (TFD-2.5.4)
+	docker compose -f docker-compose.bench.yml down
 
 clean: ## Удалить артефакты сборки
 	rm -rf dist coverage node_modules/.vite .vite
