@@ -46,3 +46,8 @@ src/ml/vendor/
 # MLflow (TFD-2.5.3): локальная трекинг-БД не коммитится
 mlflow.db
 mlruns/
+
+# ML eval (TFD-2.6/2.10): приватные разметки и кэш — вне git
+eval-labels/
+eval-cache/
+*.labels.jsonl
