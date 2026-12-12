@@ -44,4 +44,11 @@ export const GOLDEN_HARD: readonly GoldenCase[] = [
   { text: 'Норм в целом', mood: 'normal' },
   { text: 'Да как обычно', mood: 'normal' },
   { text: 'Всё нормально', mood: 'normal' },
+  // доп. слова (qwen3-сгенерированный лексикон): прилагательные/фразы
+  { text: 'Мрачное утро', mood: 'terrible' },
+  { text: 'Унылый серый день', mood: 'terrible' },
+  { text: 'Я в панике', mood: 'terrible' },
+  { text: 'Совсем надоело', mood: 'terrible' },
+  { text: 'Благодарен за этот день', mood: 'good' },
+  { text: 'Восторженный вид', mood: 'good' },
 ];

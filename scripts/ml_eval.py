@@ -30,6 +30,7 @@ import os
 import random
 import re
 import sys
+import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
@@ -280,6 +281,57 @@ class GigaChatLabeler:
             if label in content:
                 return label
         return "normal"
+
+
+class OllamaLabeler:
+    """Разметка локальным LLM через Ollama (localhost:11434), без секретов/сети.
+
+    Только loopback. Модель по умолчанию `qwen3:8b` (переопределяется env
+    `TFD_OLLAMA_MODEL` или `--model`). Для qwen3 добавляется `/no_think`.
+    """
+
+    URL = "http://localhost:11434/api/generate"
+    TAGS = "http://localhost:11434/api/tags"
+    DEFAULT_MODEL = "qwen3:8b"
+    PROMPT = GigaChatLabeler.PROMPT
+
+    def __init__(self, model: str = "") -> None:
+        self._model = model or os.environ.get("TFD_OLLAMA_MODEL", self.DEFAULT_MODEL)
+
+    @staticmethod
+    def available() -> bool:
+        try:
+            urllib.request.urlopen(OllamaLabeler.TAGS, timeout=2).close()
+            return True
+        except Exception:  # noqa: BLE001 -- soft-degradation
+            return False
+
+    def label(self, text: str) -> str:
+        payload = json.dumps(
+            {
+                "model": self._model,
+                "prompt": self.PROMPT.format(text=text[:2000]) + "\n/no_think",
+                "stream": False,
+                "think": False,
+                "options": {"temperature": 0},
+            }
+        ).encode("utf-8")
+        request = urllib.request.Request(
+            self.URL, data=payload, headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(request, timeout=60) as response:
+            content = str(json.load(response).get("response", "")).strip().lower()
+        for label in LABELS:
+            if label in content:
+                return label
+        return "normal"
+
+
+def _make_labeler(provider: str, model: str) -> Labeler | None:
+    """Выбирает разметчик по провайдеру; `None` -- недоступен (skip)."""
+    if provider == "ollama":
+        return OllamaLabeler(model) if OllamaLabeler.available() else None
+    return GigaChatLabeler() if GigaChatLabeler.available() else None
 
 
 def label_messages(
@@ -553,6 +605,10 @@ def main(argv: list[str] | None = None) -> int:
     p_label.add_argument("--seed", type=int, default=0)
     p_label.add_argument("--cache", type=Path)
     p_label.add_argument("--out", required=True, type=Path)
+    p_label.add_argument(
+        "--provider", choices=["gigachat", "ollama"], default="gigachat"
+    )
+    p_label.add_argument("--model", default="")
     p_eval = sub.add_parser("evaluate", help="оценка + гейт")
     p_eval.add_argument("--labels", required=True, type=Path)
     p_eval.add_argument("--preds", required=True, type=Path)
@@ -587,14 +643,19 @@ def main(argv: list[str] | None = None) -> int:
             print(text)
         return 0
     if ns.command == "label":
-        labeler = GigaChatLabeler() if GigaChatLabeler.available() else None
+        labeler = _make_labeler(ns.provider, ns.model)
         messages = stratified_sample(
             to_messages(load_html_corpus(ns.corpus)), ns.size, ns.seed
         )
         records = label_messages(messages, labeler, LabelCache(ns.cache))
         if not records:
+            reason = (
+                "Ollama недоступен (localhost:11434)"
+                if ns.provider == "ollama"
+                else "GIGACHAT_CREDENTIALS не задан"
+            )
             print(
-                json.dumps({"skipped": True, "reason": "GIGACHAT_CREDENTIALS не задан"})
+                json.dumps({"skipped": True, "provider": ns.provider, "reason": reason})
             )
             return 0
         ns.out.parent.mkdir(parents=True, exist_ok=True)
