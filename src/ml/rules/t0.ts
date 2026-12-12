@@ -174,8 +174,8 @@ export function evaluateT0(text: string, options: T0Options = {}): T0Result {
   const total = clamp(score + prior, -1, 1);
 
   // Мало текста и нет попадания (оценочного или нейтрального) — подсказку не показываем.
-  const hasNeutral = tokens.some(
-    (token) => NEUTRAL_SET.has(stemRu(token)) || NEUTRAL_RU.includes(token),
+  const hasNeutral = tokens.some((token) =>
+    token.split('-').some((part) => NEUTRAL_SET.has(stemRu(part)) || NEUTRAL_RU.includes(part)),
   );
   const hasHit =
     positive > 0 || negative > 0 || positiveEmoji > 0 || negativeEmoji > 0 || hasNeutral;

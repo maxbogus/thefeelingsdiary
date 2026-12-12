@@ -80,7 +80,7 @@ const RAW_INFLECTION: readonly string[] = [
 ];
 
 /** Словообразовательные окончания (снимаются после словоизменительных). */
-const RAW_DERIVATIONAL: readonly string[] = ['ость', 'ост', 'ейш', 'айш'];
+const RAW_DERIVATIONAL: readonly string[] = ['ость', 'ост', 'ейш', 'айш', 'вш'];
 
 const byLengthDesc = (list: readonly string[]): readonly string[] =>
   [...new Set(list)].sort((left, right) => right.length - left.length);
