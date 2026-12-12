@@ -327,6 +327,62 @@ class OllamaLabeler:
         return "normal"
 
 
+class TextGenerator(Protocol):
+    """Контракт генератора: (настроение, seed, попытка) -> текст записи."""
+
+    def generate(self, mood: str, seed: int, attempt: int) -> str: ...
+
+
+class OllamaGenerator:
+    """Генерация дневниковых записей заданного настроения (loopback Ollama).
+
+    Только loopback (`localhost:11434`), без секретов/сети. Длина-подсказка
+    циклится по бакетам ADR-002, чтобы получить разброс длин. `seed`+`attempt`
+    задают `options.seed` -- при той же модели/промпте прогон воспроизводим.
+    """
+
+    URL = OllamaLabeler.URL
+    TAGS = OllamaLabeler.TAGS
+    DEFAULT_MODEL = OllamaLabeler.DEFAULT_MODEL
+    MOOD_PHRASES = {
+        "good": "человеку хорошо: он рад, доволен или в приподнятом настроении",
+        "normal": "настроение нейтральное и спокойное, обычный ровный день без ярких эмоций",
+        "terrible": "человеку плохо: грустно, тяжело, тревожно или он подавлен",
+    }
+    # Ориентиры длины (циклически) -- покрывают бакеты ADR-002.
+    LENGTH_HINTS = (40, 120, 400, 800)
+
+    def __init__(self, model: str = "") -> None:
+        self._model = model or os.environ.get("TFD_OLLAMA_MODEL", self.DEFAULT_MODEL)
+
+    @staticmethod
+    def available() -> bool:
+        return OllamaLabeler.available()
+
+    def generate(self, mood: str, seed: int, attempt: int) -> str:
+        phrase = self.MOOD_PHRASES.get(mood, self.MOOD_PHRASES["normal"])
+        hint = self.LENGTH_HINTS[attempt % len(self.LENGTH_HINTS)]
+        prompt = (
+            f"Напиши одну короткую запись в личный дневник на русском языке, где "
+            f"{phrase}. Примерная длина — около {hint} символов. Верни только текст "
+            f"записи, без кавычек, заголовков и пояснений."
+        )
+        payload = json.dumps(
+            {
+                "model": self._model,
+                "prompt": prompt + "\n/no_think",
+                "stream": False,
+                "think": False,
+                "options": {"temperature": 0.8, "seed": seed * 100_000 + attempt},
+            }
+        ).encode("utf-8")
+        request = urllib.request.Request(
+            self.URL, data=payload, headers={"Content-Type": "application/json"}
+        )
+        with urllib.request.urlopen(request, timeout=120) as response:
+            return str(json.load(response).get("response", "")).strip()
+
+
 def _make_labeler(provider: str, model: str) -> Labeler | None:
     """Выбирает разметчик по провайдеру; `None` -- недоступен (skip)."""
     if provider == "ollama":
@@ -357,6 +413,51 @@ def label_messages(
             }
         )
     cache.save()
+    return records
+
+
+def synthesize_records(
+    generator: TextGenerator,
+    per_class: int,
+    seed: int = 0,
+    max_attempts_factor: int = 3,
+) -> list[dict[str, object]]:
+    """Сбалансированный эталон: `per_class` уникальных текстов на каждый класс.
+
+    Дубли (по sha256) и пустые тексты отбрасываются; на класс генерируется до
+    `per_class` уникальных, но не более `per_class * max_attempts_factor` попыток
+    (защита от зацикливания на «пустом» или однообразном генераторе).
+    """
+    records: list[dict[str, object]] = []
+    if per_class <= 0:
+        return records
+    seen: set[str] = set()
+    max_attempts = per_class * max(1, max_attempts_factor)
+    for mood in LABELS:
+        collected = 0
+        attempts = 0
+        while collected < per_class and attempts < max_attempts:
+            raw = generator.generate(mood, seed, attempts)
+            attempts += 1
+            text = raw.strip().strip('"').strip()
+            if not text:
+                continue
+            key = sha256_text(text)
+            if key in seen:
+                continue
+            seen.add(key)
+            length = len(text)
+            records.append(
+                {
+                    "sha256": key,
+                    "text": text,
+                    "length": length,
+                    "bucket": bucket_of(length),
+                    "label": mood,
+                    "source": "synthetic",
+                }
+            )
+            collected += 1
     return records
 
 
@@ -581,11 +682,32 @@ def selftest() -> None:
     assert gate(report, t0_report=t0)["passed"] is False  # хуже T0 на <=50
 
     assert "Agreement" in report_markdown(report)
+
+    class _FakeGenerator:
+        def __init__(self) -> None:
+            self.calls = 0
+
+        def generate(self, mood: str, seed: int, attempt: int) -> str:
+            self.calls += 1
+            return f"синтетический текст {mood} номер {self.calls}"
+
+    class _EmptyGenerator:
+        def generate(self, mood: str, seed: int, attempt: int) -> str:
+            return "   "
+
+    synth = synthesize_records(_FakeGenerator(), per_class=3, seed=0)
+    assert len(synth) == 9  # по 3 на каждый из 3 классов
+    assert {row["label"] for row in synth} == set(LABELS)
+    assert all(row["source"] == "synthetic" for row in synth)
+    assert len({row["sha256"] for row in synth}) == 9
+    assert synth[0]["bucket"] == bucket_of(synth[0]["length"])
+    assert synthesize_records(_EmptyGenerator(), per_class=3) == []
+
     print("selftest: OK")
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI: extract | sample | label | evaluate | selftest."""
+    """CLI: extract | sample | label | synthesize | evaluate | selftest."""
     args = argv if argv is not None else sys.argv[1:]
     if not args or "--selftest" in args:
         selftest()
@@ -609,6 +731,12 @@ def main(argv: list[str] | None = None) -> int:
         "--provider", choices=["gigachat", "ollama"], default="gigachat"
     )
     p_label.add_argument("--model", default="")
+    p_synth = sub.add_parser("synthesize", help="сбалансированный синтетический эталон")
+    p_synth.add_argument("--per-class", type=int, default=20)
+    p_synth.add_argument("--seed", type=int, default=0)
+    p_synth.add_argument("--provider", choices=["ollama"], default="ollama")
+    p_synth.add_argument("--model", default="")
+    p_synth.add_argument("--out", required=True, type=Path)
     p_eval = sub.add_parser("evaluate", help="оценка + гейт")
     p_eval.add_argument("--labels", required=True, type=Path)
     p_eval.add_argument("--preds", required=True, type=Path)
@@ -666,6 +794,42 @@ def main(argv: list[str] | None = None) -> int:
         print(
             json.dumps(
                 {"labelled": len(records), "out": str(ns.out)}, ensure_ascii=False
+            )
+        )
+        return 0
+    if ns.command == "synthesize":
+        generator = OllamaGenerator(ns.model)
+        if not OllamaGenerator.available():
+            print(
+                json.dumps(
+                    {
+                        "skipped": True,
+                        "provider": "ollama",
+                        "reason": "Ollama недоступен (localhost:11434)",
+                    },
+                    ensure_ascii=False,
+                )
+            )
+            return 0
+        records = synthesize_records(generator, ns.per_class, ns.seed)
+        ns.out.parent.mkdir(parents=True, exist_ok=True)
+        ns.out.write_text(
+            "\n".join(json.dumps(record, ensure_ascii=False) for record in records),
+            encoding="utf-8",
+        )
+        buckets = {
+            name: sum(1 for record in records if record["bucket"] == name)
+            for name, _low, _high in BUCKETS
+        }
+        print(
+            json.dumps(
+                {
+                    "generated": len(records),
+                    "per_class": ns.per_class,
+                    "buckets": buckets,
+                    "out": str(ns.out),
+                },
+                ensure_ascii=False,
             )
         )
         return 0

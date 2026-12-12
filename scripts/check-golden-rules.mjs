@@ -93,6 +93,46 @@ for (const check of checks) {
   }
 }
 
+// GOLDEN_HARD: число кейсов (fixture), порог и запас (тест) должны совпадать с доком.
+const GOLDEN_FIXTURE = 'src/ml/rules/__fixtures__/golden-hard.ts';
+const GOLDEN_TEST = 'src/ml/rules/golden-hard.test.ts';
+if (existsSync(GOLDEN_FIXTURE) && existsSync(GOLDEN_TEST) && existsSync(DOC)) {
+  const fixtureSrc = readFileSync(GOLDEN_FIXTURE, 'utf8');
+  const testSrc = readFileSync(GOLDEN_TEST, 'utf8');
+  const docSrc = readFileSync(DOC, 'utf8');
+  // Счёт по `mood: '` устойчив к переносу объектов на несколько строк (Prettier).
+  const count = (fixtureSrc.match(/mood: '/g) ?? []).length;
+  const threshold = /toBeGreaterThanOrEqual\(([0-9.]+)\)/.exec(testSrc)?.[1] ?? null;
+  const missAllowance = /toBeLessThanOrEqual\((\d+)\)/.exec(testSrc)?.[1] ?? null;
+  if (count > 0 && !docSrc.includes(`${count} хард-кейс`)) {
+    problems.push(`GOLDEN-RULES.md: ${count} хард-кейсов из fixture не совпадают с доком`);
+  }
+  if (threshold !== null && !docSrc.includes(`≥ ${threshold}`)) {
+    problems.push(`GOLDEN-RULES.md: порог GOLDEN_HARD ≥ ${threshold} не совпадает с тестом`);
+  }
+  if (missAllowance !== null && !docSrc.includes(`≤ ${missAllowance} промах`)) {
+    problems.push(
+      `GOLDEN-RULES.md: запас GOLDEN_HARD ≤ ${missAllowance} промаха не совпадает с тестом`,
+    );
+  }
+}
+
+// SYNTHETIC_GOLDEN: число кейсов (fixture) и порог accuracy (тест) должны быть в доке.
+const SYNTH_FIXTURE = 'src/ml/rules/__fixtures__/synthetic-golden.ts';
+const SYNTH_TEST = 'src/ml/rules/synthetic-golden.test.ts';
+if (existsSync(SYNTH_FIXTURE) && existsSync(SYNTH_TEST) && existsSync(DOC)) {
+  const fixtureSrc = readFileSync(SYNTH_FIXTURE, 'utf8');
+  const testSrc = readFileSync(SYNTH_TEST, 'utf8');
+  const docSrc = readFileSync(DOC, 'utf8');
+  const count = (fixtureSrc.match(/mood: '/g) ?? []).length;
+  if (count > 0 && !docSrc.includes(`${count} синтетических`)) {
+    problems.push(`GOLDEN-RULES.md: ${count} синтетических кейсов не совпадают с доком`);
+  }
+  if (!testSrc.includes('0.85') || !docSrc.includes('≥ 0.85')) {
+    problems.push('GOLDEN-RULES.md: порог synthetic-golden (accuracy ≥ 0.85) не отражён в доке');
+  }
+}
+
 if (problems.length > 0) {
   console.error('✗ golden-check: инварианты разошлись:');
   for (const problem of problems) console.error(`  - ${problem}`);
