@@ -85,16 +85,17 @@ probe): `runBench` из `src/ml/bench.ts` делает по 5 прогонов �
 **Если `t_fixed > 80 мс`, live-подсказки не включаются никогда.** Порог —
 `LIVE_HINT_T_FIXED_BUDGET_MS = 80`, вердикт считает `decideLiveHints`.
 
-### Статус: ОЖИДАЕТ ПРОГОНА НА 3 КОНФИГУРАЦИЯХ
+### Статус: ЧАСТИЧНО — 1 из 3 конфигураций
 
-Таблицы заполняются по итогам прогона `BenchPanel` (кнопка «Скопировать
-Markdown» вставляет готовый блок). Нужны числа и дата на трёх конфигурациях:
+Число для WASM q8 снято браузерным бенчем (`__tfdBench('T1')`, headless Chromium
+через Playwright → `bench-results/browser.json`). WebGPU fp16 и Android требуют
+реальных устройств (в headless-WebGPU нет fp16):
 
 | Конфигурация | Дата | t_fixed, мс | t_per_token, мс/символ | Вердикт |
 |---|---|---:|---:|---|
-| Chromium desktop · WebGPU fp16 | — | — | — | pending |
-| Chromium desktop · WASM q8 | — | — | — | pending |
-| Android Chromium · WASM q8 | — | — | — | pending |
+| Chromium desktop · WebGPU fp16 | — | — | — | pending (headless без fp16) |
+| Chromium desktop · WASM q8 (headless Playwright) | 2026-12-12 | 2.4 | 0.009 | live-подсказки вкл |
+| Android Chromium · WASM q8 | — | — | — | pending (нужно устройство) |
 
 ### Воспроизведение
 
