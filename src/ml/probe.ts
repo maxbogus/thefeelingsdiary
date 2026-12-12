@@ -46,7 +46,7 @@ export const FEW_CORES = 4;
 
 const MATMUL_SIZE = 128;
 const MATMUL_ITERATIONS = 20;
-const SLOW_NETWORKS: ReadonlySet<string> = new Set(['slow-2g', '2g', '3g']);
+export const SLOW_NETWORKS: ReadonlySet<string> = new Set(['slow-2g', '2g', '3g']);
 
 /**
  * Минимальные типы API, которых нет в `lib.dom.d.ts` (WebGPU,

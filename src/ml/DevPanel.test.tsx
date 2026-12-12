@@ -28,6 +28,30 @@ describe('DevPanel (TFD-1.12)', () => {
     // storage: обе величины отформатированы в байтах с единицей.
     expect(panel).toHaveTextContent('КБ');
     expect(panel).toHaveTextContent('decidedAt');
+    // Политика паков (TFD-2.9): сильная проба → полный набор.
+    expect(panel).toHaveTextContent('Политика паков');
+    expect(panel).toHaveTextContent('full');
+    expect(panel).toHaveTextContent('semantic');
+  });
+
+  it('слабое устройство скрывает тяжёлые паки (light-only)', () => {
+    render(
+      <DevPanel
+        mlState={{
+          tier: 'T1',
+          downgraded: 'low-memory',
+          probe: makeProbe({ deviceMemory: 4, hardwareConcurrency: 2 }),
+          decidedAt: '2026-12-09T10:00:00.000Z',
+        }}
+      />,
+    );
+
+    const panel = screen.getByRole('complementary', { name: 'ML capability probe' });
+    expect(panel).toHaveTextContent('light-only');
+    expect(panel).toHaveTextContent('mood');
+    // Тяжёлые категории не предлагаются вовсе.
+    expect(panel).not.toHaveTextContent('semantic');
+    expect(panel).not.toHaveTextContent('emotions');
   });
 
   it('до готовности пробы показывает ожидание', () => {

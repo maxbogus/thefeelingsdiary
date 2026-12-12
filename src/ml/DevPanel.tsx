@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { decidePackPolicy, toDeviceProfile } from '@/ml/device-policy';
 import type { MlState } from '@/ml/state';
 import { formatBytes } from '@/storage/quota';
 
@@ -29,6 +30,10 @@ function formatBool(value: boolean | null): string {
 }
 
 export function DevPanel({ mlState }: DevPanelProps): ReactElement {
+  // Политика паков (TFD-2.9): видно, что слабое устройство получит только
+  // лёгкие паки, а экономия трафика — одни правила. Считается по пробе.
+  const policy = mlState === null ? null : decidePackPolicy(toDeviceProfile(mlState.probe));
+
   // Свёрнута по умолчанию: заголовок всегда виден, сырые числа пробы —
   // только по клику (не занимает угол экрана во время работы).
   return (
@@ -44,7 +49,7 @@ export function DevPanel({ mlState }: DevPanelProps): ReactElement {
             </>
           )}
         </summary>
-        {mlState === null ? null : (
+        {mlState === null || policy === null ? null : (
           <dl className="dev-panel__grid">
             <dt>WebGPU</dt>
             <dd>{formatBool(mlState.probe.gpu)}</dd>
@@ -64,6 +69,17 @@ export function DevPanel({ mlState }: DevPanelProps): ReactElement {
             </dd>
             <dt>decidedAt</dt>
             <dd>{mlState.decidedAt}</dd>
+            <dt>Политика паков</dt>
+            <dd>
+              {policy.mode}
+              {policy.offered.length > 0 ? ` · ${policy.offered.join(', ')}` : ''}
+            </dd>
+            {policy.note === null ? null : (
+              <>
+                <dt>Ограничение</dt>
+                <dd>{policy.note}</dd>
+              </>
+            )}
           </dl>
         )}
       </details>
