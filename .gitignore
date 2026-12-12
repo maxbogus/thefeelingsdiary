@@ -42,3 +42,7 @@ src/ml/vendor/
 .idea/
 .vscode/
 *.log
+
+# MLflow (TFD-2.5.3): локальная трекинг-БД не коммитится
+mlflow.db
+mlruns/

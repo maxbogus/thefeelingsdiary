@@ -27,9 +27,18 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Callable
 
+# MLflow-трекер опционален: бенч работает и без него (soft-degradation, TFD-2.5.3).
+try:
+    from mlflow_tracker import track_run
+except Exception:  # noqa: BLE001 — скрипт может запускаться без трекера
+    track_run = None  # type: ignore[assignment]
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODEL_DIR = REPO_ROOT / "models" / "mood"
 ONNX_DIR = MODEL_DIR / "onnx"
+# Модель пака `mood` для MLflow-params (совпадает с src/ml/packs.ts и MODELS.md).
+MODEL_ID = "seara/rubert-tiny2-russian-sentiment"
+MODEL_REVISION = "ad9be38671d4444945734cce7cdaadacc5002cc4"
 
 # Длины из ADR-002, символов.
 BENCH_LENGTHS: tuple[int, ...] = (30, 170, 650, 1500)
@@ -231,6 +240,39 @@ def selftest() -> None:
     print("selftest: OK")
 
 
+def _track_bench(
+    *,
+    config: str,
+    device: str,
+    pack: str,
+    samples: int,
+    points: list[LengthResult],
+    t_fixed: float,
+    t_per_token: float,
+    live: bool,
+) -> None:
+    """Логирует прогон в MLflow (soft-degradation: no-op без mlflow, TFD-2.5.3)."""
+    if track_run is None:
+        return
+    metrics: dict[str, float] = {
+        "t_fixed_ms": t_fixed,
+        "t_per_token_ms": t_per_token,
+        "live_hints": 1.0 if live else 0.0,
+    }
+    for point in points:
+        metrics[f"p50_ms_{point.length}"] = point.p50_ms
+        metrics[f"p95_ms_{point.length}"] = point.p95_ms
+    params = {
+        "device": device,
+        "dtype": pack,
+        "model": MODEL_ID,
+        "revision": MODEL_REVISION,
+        "samples": samples,
+    }
+    with track_run(f"bench-{config}", params) as run:
+        run.log_metrics(metrics)
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI: реальный или синтетический прогон, вывод Markdown + JSON."""
     parser = argparse.ArgumentParser(description="Python onnxruntime-бенч (TFD-2.5.1)")
@@ -271,6 +313,16 @@ def main(argv: list[str] | None = None) -> int:
         "live_hints": live,
         "reason": reason,
     }
+    _track_bench(
+        config=config,
+        device=args.device,
+        pack=args.pack,
+        samples=args.samples,
+        points=points,
+        t_fixed=t_fixed,
+        t_per_token=t_per_token,
+        live=live,
+    )
     if args.output:
         text = json.dumps(payload, ensure_ascii=False, indent=2)
         Path(args.output).write_text(text, encoding="utf-8")
