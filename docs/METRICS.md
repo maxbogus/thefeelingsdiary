@@ -113,45 +113,81 @@ make dev                                    # http://localhost:5173
 
 <!-- eval:begin -->
 
-## Согласие T0 с GigaChat-разметкой (TFD-2.10 / TFD-2.6)
+## Согласие с GigaChat-разметкой: T0 и модель (TFD-2.10 / TFD-2.6)
 
 > Snapshot 2026-12-12. Прокси-корпус Telegram (`telegram-chat-analysis/data/raw`),
 > сэмпл 60 записей (по 15 на бакет), эталон — разметка GigaChat-2
-> (`gigachat/GigaChat-2`, temperature 0). Метки: normal 38 · terrible 10 · good 12.
-> Секрет — только `GIGACHAT_CREDENTIALS` из env; corp-CA — `GIGACHAT_CA_BUNDLE`.
+> (`gigachat/GigaChat-2`, temperature 0). Метки: normal 39 · terrible 9 · good 12.
+> Разметка кэшируется по sha256 (`eval-cache/`), вне git.
+> Модель — `mood` q8 (`model_quantized.onnx`) через `@huggingface/transformers`
+> (Node, `mapPredictions`: argmax → good/normal/terrible), T0 — `src/ml/rules/t0.ts`.
 
-`Agreement` — точность T0 среди записей, где T0 дал подсказку; `Покрытие` —
-доля записей с подсказкой; `macro-recall` — согласие по классам
-(`calibration.macroAgreement`).
+`Покрытие` — доля записей, где предсказатель дал метку (T0 умеет воздержаться);
+`Agreement` — точность среди этих записей; `macro-recall` — среднее recall по классам.
 
-| Бакет | Записей | Покрытие T0 | Agreement (hinted) | macro-recall |
-|---|---:|---:|---:|---:|
-| ≤50 | 15 | 5/15 | 100.0 % | 27.8 % |
-| 51–200 | 15 | 15/15 | 66.7 % | 33.3 % |
-| 201–650 | 15 | 15/15 | 86.7 % | 50.0 % |
-| >650 | 15 | 15/15 | 60.0 % | 59.3 % |
-| **всего** | 60 | 50/60 | 74.0 % | 45.8 % |
+### T0 (правила)
 
-**Вердикт:** T0 ниже порогов — macro-recall 0.458 < 0.70 (`calibration.MIN_AGREEMENT`)
-и accuracy 0.740 < 0.75 (TFD-2.6) → **пак подсказок по умолчанию выключен**.
-Слабое место — бакет ≤50: T0 даёт подсказку лишь на 5 из 15 и macro-recall 0.278.
-Это подтверждает дизайн «модель от 60 символов» (ADR-002): на коротком бакете нужен
-не-правильный предсказатель.
+| Бакет | Покрытие | Agreement | macro-recall |
+|---|---:|---:|---:|
+| ≤50 | 5/15 | 100.0 % | 100.0 % |
+| 51–200 | 15/15 | 66.7 % | 33.3 % |
+| 201–650 | 15/15 | 86.7 % | 50.0 % |
+| >650 | 15/15 | 66.7 % | 60.0 % |
+| **всего** | 50/60 | 76.0 % | 60.5 % |
+
+### Модель (mood q8)
+
+| Бакет | Покрытие | Agreement | macro-recall |
+|---|---:|---:|---:|
+| ≤50 | 15/15 | 40.0 % | 50.0 % |
+| 51–200 | 15/15 | 53.3 % | 26.7 % |
+| 201–650 | 15/15 | 86.7 % | 50.0 % |
+| >650 | 15/15 | 60.0 % | 30.0 % |
+| **всего** | 60/60 | 60.0 % | 30.8 % |
+
+**Вердикт:** пак модели по умолчанию **выключен**. Accuracy модели 0.600 < 0.75
+(TFD-2.6) и macro-recall 0.308 заметно ниже T0 (0.605) и порога калибровки 0.70.
+Модель перекошена в `normal` (57/60 предсказаний) и теряет редкие классы: на этом
+корпусе T0-правила точнее модели. T0 сам по accuracy проходит (0.760), но по
+macro-recall 0.605 < 0.70 — тоже ниже порога калибровки; остаётся безопасным
+фолбэком без весов.
+
+### Матрица ошибок (actual -> pred), всего
+
+**Модель (q8):**
+
+| actual \ pred | good | normal | terrible |
+|---|---:|---:|---:|
+| good | 0 | 12 | 0 |
+| normal | 1 | 36 | 2 |
+| terrible | 0 | 9 | 0 |
+
+**T0 (на записях с подсказкой, 50/60):**
+
+| actual \ pred | good | normal | terrible |
+|---|---:|---:|---:|
+| good | 7 | 1 | 0 |
+| normal | 2 | 31 | 0 |
+| terrible | 0 | 9 | 0 |
+
+> Ни модель, ни T0 не угадывают `terrible` (recall 0): негатив на прокси-корпусе
+> уходит в `normal`. Модель вдобавок почти не предсказывает `good` (recall 0).
 
 ### Воспроизведение
 
 ```bash
-# 1) Разметка прокси-корпуса (GigaChat-2; без ключа — skip; кэш по sha256):
+# 1) Разметка (GigaChat-2; без ключа — skip; кэш sha256):
 GIGACHAT_CREDENTIALS=<...> GIGACHAT_CA_BUNDLE=<corp-CA.pem> \
   python3 scripts/ml_eval.py label --corpus <dir> --size 60 --seed 0 \
   --cache eval-cache/cache.json --out eval-labels/labels.jsonl
-# 2) Предсказания T0 -> {sha256: mood} (реальный T0, src/ml/rules/t0.ts).
+# 2) Предсказания T0 -> {sha256: mood} (src/ml/rules/t0.ts) и модели q8
+#    (models/mood/onnx/model_quantized.onnx через @huggingface/transformers).
 # 3) Оценка и гейт:
 python3 scripts/ml_eval.py evaluate --labels eval-labels/labels.jsonl \
-  --preds <t0preds.json> --metrics docs/METRICS.md
+  --preds <model_preds.json> --t0 <t0preds.json> --metrics docs/METRICS.md
 ```
 
-> Примечание: `make metrics` (`scripts/metrics.mjs --write`) перегенерирует раздел
-> длин и удалит этот блок — записывайте агрегат eval после метрик.
+> Примечание: `make metrics` перегенерирует раздел длин и удалит этот блок —
+> записывайте агрегат eval после метрик.
 
 <!-- eval:end -->
