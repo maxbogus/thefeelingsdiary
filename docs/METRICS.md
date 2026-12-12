@@ -85,7 +85,24 @@ probe): `runBench` из `src/ml/bench.ts` делает по 5 прогонов �
 **Если `t_fixed > 80 мс`, live-подсказки не включаются никогда.** Порог —
 `LIVE_HINT_T_FIXED_BUDGET_MS = 80`, вердикт считает `decideLiveHints`.
 
-### Статус: ЧАСТИЧНО — 1 из 3 конфигураций
+### Python onnxruntime (`scripts/bench_onnx.py`)
+
+Прямой прогон ONNX-пака на устройстве (CPU и GPU), 0 сетевых запросов.
+3 конфигурации из приёмки TFD-2.5.5 сняты:
+
+| Конфигурация | Дата | t_fixed, мс | t_per_token, мс/символ | Вердикт |
+|---|---|---:|---:|---|
+| CPU · q8 (`onnxruntime`, MLAS) | 2026-12-12 | 0.2 | 0.003 | live-подсказки вкл |
+| CPU · fp16 (`onnxruntime`, MLAS) | 2026-12-12 | 0.1 | 0.006 | live-подсказки вкл |
+| GPU · fp16 (RTX 5060 Laptop, `onnxruntime-gpu` 1.32 · `CUDAExecutionProvider`) | 2026-12-12 | 0.4 | 0.000 | live-подсказки вкл |
+
+GPU-прогон: `CUDAExecutionProvider` активен (в логе —
+`3 Memcpy nodes are added ... for CUDAExecutionProvider`, это не CPU-fallback).
+Первый (cold) вызов включает инициализацию CUDA-контекста (~231 мс на длине 30);
+warm p50 ≈ 0.32–0.42 мс на всех длинах, поэтому `t_per_token` ≈ 0. Окружение —
+`uv run --with onnxruntime-gpu` (изолированно, системный Python не трогается).
+
+### Браузер (WASM/WebGPU, `__tfdBench`)
 
 Число для WASM q8 снято браузерным бенчем (`__tfdBench('T1')`, headless Chromium
 через Playwright → `bench-results/browser.json`). WebGPU fp16 и Android требуют
@@ -97,11 +114,28 @@ probe): `runBench` из `src/ml/bench.ts` делает по 5 прогонов �
 | Chromium desktop · WASM q8 (headless Playwright) | 2026-12-12 | 2.4 | 0.009 | live-подсказки вкл |
 | Android Chromium · WASM q8 | — | — | — | pending (нужно устройство) |
 
+### Итог по конфигурациям (TFD-2.5.5)
+
+- **Python (3 из 3 снято):** CPU q8, CPU fp16, GPU fp16 (RTX 5060) — все `t_fixed ≤ 80 мс`,
+  live-подсказки вкл.
+- **Браузер (1 из 3 снято):** WASM q8; WebGPU fp16 и Android — pending до реальных
+  устройств (headless-WebGPU без fp16, Android нужен девайс).
+
 ### Воспроизведение
 
 ```bash
 # Веса — из пака `mood`: models/mood/{config.json, tokenizer.json, vocab.txt, onnx/*.onnx}.
 # Каталог `models/` лежит в корне и в .gitignore; dev-сервер раздаёт его по /models/.
+
+# Python: CPU q8 / CPU fp16 / GPU fp16 (изолированные env через uv):
+uv run --with onnxruntime --with tokenizers --with numpy \
+  python scripts/bench_onnx.py --pack q8   --device cpu  --config "CPU q8"  --output bench-results/cpu-q8.json
+uv run --with onnxruntime --with tokenizers --with numpy \
+  python scripts/bench_onnx.py --pack fp16 --device cpu  --config "CPU fp16" --output bench-results/cpu-fp16.json
+uv run --with onnxruntime-gpu --with tokenizers --with numpy \
+  python scripts/bench_onnx.py --pack fp16 --device cuda --config "GPU fp16 (RTX 5060)" --output bench-results/gpu-fp16.json
+
+# Браузер (WASM/WebGPU):
 make dev                                    # http://localhost:5173
 # 1. Дать согласие на локальный анализ (панель у редактора).
 # 2. Dev-панель «Бенч инференса» → «Прогнать бенч» → «Скопировать Markdown».
