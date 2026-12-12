@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  LEGACY_BACKUP_URL,
+  LEGACY_ORIGIN,
   LEGACY_STORAGE_KEY,
   isForeignOrigin,
   parseLegacyPayload,
@@ -125,5 +127,12 @@ describe('isForeignOrigin', () => {
     expect(isForeignOrigin('http://localhost:5173')).toBe(true);
     expect(isForeignOrigin('https://www.thefeelingsdiary.ru')).toBe(true);
     expect(isForeignOrigin('http://thefeelingsdiary.ru')).toBe(true);
+  });
+});
+
+describe('LEGACY_BACKUP_URL', () => {
+  it('ведёт на страницу бэкапа старой версии (тот же origin)', () => {
+    expect(LEGACY_BACKUP_URL).toBe('https://thefeelingsdiary.ru/backup');
+    expect(LEGACY_BACKUP_URL.startsWith(LEGACY_ORIGIN)).toBe(true);
   });
 });

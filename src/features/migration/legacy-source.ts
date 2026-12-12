@@ -13,6 +13,13 @@ export const LEGACY_STORAGE_KEY = 'entries';
 /** Origin, на котором живут записи старого дневника. Только для диагностики. */
 export const LEGACY_ORIGIN = 'https://thefeelingsdiary.ru';
 
+/**
+ * Страница бэкапа старой версии дневника (приложение-предшественник).
+ * В прод-сборке — путь пользователю за старыми данными: там остался экспорт
+ * исходного сайта (смена origin на новый сделала бы записи недоступными, ADR-004).
+ */
+export const LEGACY_BACKUP_URL = `${LEGACY_ORIGIN}/backup`;
+
 export type LegacyReadStatus = 'empty' | 'ok' | 'invalid';
 
 export interface LegacyReadResult {

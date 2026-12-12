@@ -6,7 +6,11 @@ import alphaFunctionLogo from '@/app/assets/alpha-function-logo.svg';
 import vkLogo from '@/app/assets/vk-logo.svg';
 import { EntryList } from '@/features/list/EntryList';
 import { MigrationScreen } from '@/features/migration/MigrationScreen';
-import { isForeignOrigin, readLegacyFromStorage } from '@/features/migration/legacy-source';
+import {
+  isForeignOrigin,
+  LEGACY_BACKUP_URL,
+  readLegacyFromStorage,
+} from '@/features/migration/legacy-source';
 import type { LegacyReadResult } from '@/features/migration/legacy-source';
 import { MoodPicker } from '@/features/mood/MoodPicker';
 import { MlPanel } from '@/features/insights/MlPanel';
@@ -357,6 +361,19 @@ export function App(): ReactElement {
           Дневник хранится на этом устройстве
         </p>
         <div className="app-bar__actions">
+          {/* Ссылка на старую версию — только в прод-сборке: на localhost/в dev
+              она бы вела на живой прод, а не на локальный дневник (TFD-1.8). */}
+          {import.meta.env.PROD ? (
+            <a
+              className="link app-bar__action"
+              href={LEGACY_BACKUP_URL}
+              title="Открыть старую версию, чтобы забрать старые записи"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Старая версия
+            </a>
+          ) : null}
           <button
             type="button"
             className="link app-bar__action"
