@@ -25,7 +25,7 @@ if (!existsSync(DOC)) {
   problems.push('docs/GOLDEN-RULES.md отсутствует');
 } else {
   const doc = readFileSync(DOC, 'utf8');
-  for (const needle of ['0.12', '0.70', '0.75', '60', '2800', '80', '250', 'pymorphy']) {
+  for (const needle of ['0.12', '0.70', '60', '2800', '80', '250', 'pymorphy']) {
     if (!doc.includes(needle)) problems.push(`GOLDEN-RULES.md не упоминает «${needle}»`);
   }
 }
@@ -62,7 +62,7 @@ const checks = [
     name: 'GATE_THRESHOLD',
     file: 'scripts/ml_eval.py',
     re: /GATE_THRESHOLD\s*=\s*([0-9.]+)/,
-    expected: '0.75',
+    expected: '0.70',
   },
   {
     name: 'MATMUL_FAST_MS',

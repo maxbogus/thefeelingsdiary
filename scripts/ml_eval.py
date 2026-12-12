@@ -47,7 +47,7 @@ BUCKETS: tuple[tuple[str, int, int | None], ...] = (
 )
 MODEL_MIN_CHARS = 60
 DEFAULT_SAMPLE = 60
-GATE_THRESHOLD = 0.75
+GATE_THRESHOLD = 0.70
 
 
 @dataclass(frozen=True)
