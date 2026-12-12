@@ -4,12 +4,14 @@ import {
   NEGATORS_RU,
   NEGATIVE_EMOJI,
   NEGATIVE_RU,
+  NEUTRAL_RU,
   POSITIVE_EMOJI,
   POSITIVE_RU,
   SHORT_TEXT_RU,
   SLANG_RU,
   UNCERTAINTY_RU,
 } from '@/ml/rules/lexicon';
+import { stemRu } from '@/ml/rules/stem-ru';
 
 /**
  * Детерминированный оценщик настроения T0 (TFD-1.11).
@@ -51,6 +53,15 @@ const POSITIVE_SET: ReadonlySet<string> = new Set(POSITIVE_RU.filter((m) => !m.i
 const NEGATIVE_SET: ReadonlySet<string> = new Set(NEGATIVE_RU.filter((m) => !m.includes(' ')));
 const POSITIVE_PHRASES: readonly string[] = POSITIVE_RU.filter((m) => m.includes(' '));
 const NEGATIVE_PHRASES: readonly string[] = NEGATIVE_RU.filter((m) => m.includes(' '));
+// Стемы лексикона: ловят словоизменительные формы («прекрасное» → «прекрасн»).
+const POSITIVE_STEMS: ReadonlySet<string> = new Set(
+  POSITIVE_RU.filter((m) => !m.includes(' ')).map((m) => stemRu(m)),
+);
+const NEGATIVE_STEMS: ReadonlySet<string> = new Set(
+  NEGATIVE_RU.filter((m) => !m.includes(' ')).map((m) => stemRu(m)),
+);
+// Нейтральные маркеры по основе: дают «подсказку normal» даже на 2 токенах.
+const NEUTRAL_SET: ReadonlySet<string> = new Set(NEUTRAL_RU.map((m) => stemRu(m)));
 
 /** Нижний регистр, ё→е — единая норма для сопоставления. */
 export function normalizeText(text: string): string {
@@ -122,6 +133,12 @@ export function evaluateT0(text: string, options: T0Options = {}): T0Result {
       const slang = SLANG_RU[token];
       if (slang === 'good') polarity = 1;
       else if (slang === 'terrible') polarity = -1;
+      else {
+        // Fallback по основе слова: словоизменительные формы лексикона.
+        const stem = stemRu(token);
+        if (POSITIVE_STEMS.has(stem)) polarity = 1;
+        else if (NEGATIVE_STEMS.has(stem)) polarity = -1;
+      }
     }
     if (polarity === 0) continue;
 
@@ -156,8 +173,12 @@ export function evaluateT0(text: string, options: T0Options = {}): T0Result {
   const prior = priorScores.length === 0 ? 0 : mean(priorScores.slice(-3)) * 0.15;
   const total = clamp(score + prior, -1, 1);
 
-  // Мало текста и нет лексиконного попадания — подсказку не показываем (ADR-002).
-  const hasHit = positive > 0 || negative > 0 || positiveEmoji > 0 || negativeEmoji > 0;
+  // Мало текста и нет попадания (оценочного или нейтрального) — подсказку не показываем.
+  const hasNeutral = tokens.some(
+    (token) => NEUTRAL_SET.has(stemRu(token)) || NEUTRAL_RU.includes(token),
+  );
+  const hasHit =
+    positive > 0 || negative > 0 || positiveEmoji > 0 || negativeEmoji > 0 || hasNeutral;
   if (!hasHit && tokens.length < 3) {
     return { mood: null, score: total, confidence: 0, source: 'rules', matched: 'none' };
   }

@@ -13,7 +13,7 @@ GITLEAKS ?= gitleaks
 
 .PHONY: help node-check install dev build preview lint lint-critical lint-fix \
         format format-check type-check test test-coverage e2e check ci-critical \
-        secrets-scan assets-check bundle-check styles-check privacy-check pwa-check \
+        secrets-scan assets-check bundle-check styles-check golden-check privacy-check pwa-check \
         metrics metrics-check clean
 
 help: ## Список целей
@@ -64,7 +64,7 @@ test-coverage: ## Vitest с покрытием
 e2e: node-check build ## Playwright e2e: CRUD/поиск/миграция/0 cross-origin/офлайн (TFD-1.13)
 	$(YARN) e2e
 
-check: lint type-check test build assets-check bundle-check styles-check privacy-check pwa-check metrics-check ## Полная локальная проверка (собирает dist)
+check: lint type-check test build assets-check bundle-check styles-check golden-check privacy-check pwa-check metrics-check ## Полная локальная проверка (собирает dist)
 
 ci-critical: node-check lint-critical format-check type-check styles-check privacy-check pwa-check metrics-check ## Быстрый гейт (pre-push, < 30 с)
 
@@ -83,6 +83,9 @@ bundle-check: ## Бюджет первого экрана: JS ≤ 150 КиБ gzi
 
 styles-check: ## Контракт типографики/каркаса старого сайта и локальные шрифты (TFD-1.17)
 	node scripts/check-styles.mjs
+
+golden-check: ## ML-инварианты: константы кода ↔ docs/GOLDEN-RULES.md
+	node scripts/check-golden-rules.mjs
 
 privacy-check: ## Приватность: 0 analytics, referrer no-referrer, CSP в сборке (TFD-1.9)
 	node scripts/check-privacy.mjs
