@@ -250,14 +250,30 @@ class GigaChatLabeler:
         except Exception as exc:  # noqa: BLE001 -- soft-degradation
             raise LabelingSkipped(f"litellm недоступен: {exc}") from exc
         self._litellm = litellm
+        # 0 сети кроме origin GigaChat: не тянуть remote cost-map с github.
+        os.environ.setdefault("LITELLM_LOCAL_MODEL_COST_MAP", "True")
+        # Corp MitM / сертификат Минцифры: доверяем доп. CA, а не отключаем TLS.
+        ca = (
+            os.environ.get("GIGACHAT_CA_BUNDLE", "")
+            or os.environ.get("REQUESTS_CA_BUNDLE", "")
+            or os.environ.get("SSL_CERT_FILE", "")
+        ).strip()
+        self._ca = ca or None
+        if self._ca:
+            os.environ.setdefault("SSL_CERT_FILE", self._ca)
+            os.environ.setdefault("REQUESTS_CA_BUNDLE", self._ca)
 
     def label(self, text: str) -> str:
+        extra: dict[str, object] = {"timeout": 30}
+        if self._ca is not None:
+            extra["ssl_verify"] = self._ca
         response = self._litellm.completion(
             model=self.MODEL,
             messages=[
                 {"role": "user", "content": self.PROMPT.format(text=text[:2000])}
             ],
             temperature=0,
+            **extra,
         )
         content = str(response.choices[0].message.content).strip().lower()
         for label in LABELS:
