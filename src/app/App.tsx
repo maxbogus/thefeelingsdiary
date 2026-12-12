@@ -18,6 +18,7 @@ import { loadConsent, saveConsent, type MlConsent } from '@/ml/consent';
 import { PACK_SIZE_LABEL, ORT_RUNTIME_LABEL } from '@/ml/packs';
 import { UpdatePrompt } from '@/features/pwa/UpdatePrompt';
 import { DevPanel } from '@/ml/DevPanel';
+import { BenchPanel } from '@/ml/BenchPanel';
 import { ensureMlState, type MlState } from '@/ml/state';
 import {
   applyMigration,
@@ -555,8 +556,13 @@ export function App(): ReactElement {
 
       <UpdatePrompt />
 
-      {/* Dev-панель capability probe: только в dev, в прод-бандле вырезается. */}
-      {import.meta.env.DEV ? <DevPanel mlState={mlState} /> : null}
+      {/* Dev-панели (capability probe + бенч инференса) — только в dev. */}
+      {import.meta.env.DEV ? (
+        <>
+          <DevPanel mlState={mlState} />
+          <BenchPanel />
+        </>
+      ) : null}
     </div>
   );
 }

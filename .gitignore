@@ -18,6 +18,7 @@ coverage/
 .vite/
 playwright-report/
 test-results/
+bench-results/
 storybook-static/
 *.tsbuildinfo
 
