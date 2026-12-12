@@ -112,7 +112,7 @@ export function EntryEditor({
   const [revision, setRevision] = useState(0);
   // Подсказка настроения по сохранённой версии текста (TFD-2.4). Кэш анализа
   // пишется отдельным патчем `{ analysis }` без debounce — это не правка текста.
-  const { hint, clearHint } = useMoodHint({
+  const { hint } = useMoodHint({
     entry,
     consent,
     tier,
@@ -237,15 +237,15 @@ export function EntryEditor({
         }}
       />
 
-      {hint !== null && mood === null ? (
+      {hint !== null ? (
         <MoodHint
           mood={hint.mood}
           source={hint.source}
+          selected={mood}
           onApply={() => {
             const next = hint.mood;
             setMood(next);
             schedule({ mood: next });
-            clearHint();
           }}
         />
       ) : null}

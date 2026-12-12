@@ -24,8 +24,6 @@ export interface UseMoodHintOptions {
 
 export interface UseMoodHintResult {
   readonly hint: MoodHint | null;
-  /** Скрывает подсказку (например, после применения или ручного выбора). */
-  readonly clearHint: () => void;
 }
 
 /**
@@ -102,9 +100,5 @@ export function useMoodHint({
     };
   }, [text, consent, tier, ensureEngine]);
 
-  const clearHint = useCallback(() => {
-    setHint(null);
-  }, []);
-
-  return { hint, clearHint };
+  return { hint };
 }

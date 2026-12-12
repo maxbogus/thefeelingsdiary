@@ -195,7 +195,45 @@ describe('EntryEditor', () => {
     await waitFor(() => {
       expect(onSave).toHaveBeenCalledWith({ mood: 'good' });
     }, AUTOSAVE_WAIT);
-    // После применения настроение задано — подсказка исчезает.
-    expect(screen.queryByText(/Похоже на/)).not.toBeInTheDocument();
+    // После применения настроение задано — подсказка переходит в «Совпало»,
+    // а кнопки «Применить» больше нет (TFD-2.12).
+    expect(screen.getByText(/Совпало с подсказкой: «Хорошо»/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Применить' })).not.toBeInTheDocument();
+  });
+
+  it('показывает дельту, когда ручной выбор расходится с подсказкой (TFD-2.12)', async () => {
+    const user = userEvent.setup();
+    const text = 'хороший день';
+    const analysis = {
+      textHash: await sha256Hex(text),
+      source: 'model' as const,
+      mood: 'good' as const,
+      confidence: 0.9,
+      provenance: {
+        model: PACKS.mood.modelId,
+        revision: PACKS.mood.revision,
+        dtype: PACKS.mood.manifestDtype,
+      },
+      createdAt: '2026-12-11T09:00:00.000Z',
+    };
+    render(
+      <EntryEditor
+        entry={makeEntry({ text, mood: null, analysis })}
+        consent="granted"
+        tier="T1"
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    // Подсказка «Хорошо» из кэша появляется после idle.
+    expect(await screen.findByText(/Похоже на «Хорошо»/, {}, { timeout: 3000 })).toBeVisible();
+
+    // Ручной выбор «Плохо» не перетирается — вместо догадки показываем дельту.
+    await user.click(screen.getByRole('button', { name: 'Плохо' }));
+
+    expect(screen.getByText(/Вы выбрали «Плохо», подсказка — «Хорошо»/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Применить' })).not.toBeInTheDocument();
   });
 });
