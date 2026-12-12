@@ -250,9 +250,35 @@ python3 scripts/ml_eval.py synthesize --per-class 20 --seed 0 \
   --out eval-labels/synthetic.jsonl --provider ollama
 ```
 
-> Модель (`mood` q8) на этом наборе в этой итерации не переоценена: нужен
-> node-харнесс `@huggingface/transformers` + веса. T0 — основной предсказатель
-> без весов; переоценка модели на синтетике вынесена отдельной задачей.
+### Модель (`mood` q8) на SYNTHETIC_GOLDEN (TFD-2.14)
+
+Node-харнесс `scripts/eval_synthetic.mjs` грузит `models/mood/onnx/model_quantized.onnx`
+через `@huggingface/transformers` (тот же `pipeline('text-classification', 'mood',
+{ device: 'cpu', dtype: 'q8' })`, что в воркере) и прогоняет 60 текстов; метка
+маппится в настроение правилом `labelToMood` (`pos/neg/neu`).
+
+| Метрика (модель q8) | Значение |
+|---|---:|
+| Покрытие (есть метка) | 60/60 |
+| Agreement | 70.0 % |
+| Precision | 73.6 % |
+| Гейт (≥ 0.75) | **FAIL** (0.700 < 0.75) |
+
+По бакетам: 51–200 — 75.9 % (29 записей), 201–650 — 65.4 % (26), >650 — 75.0 % (4),
+≤50 — 1 запись, 0 %. Модель перекошена в `normal` и частично теряет `terrible`.
+
+**Вывод:** на балансе 20/20/20 модель лучше, чем на прокси-корпусе (58.3 % → 70.0 %),
+но ниже порога 0.75 и заметно ниже T0 на этом же наборе (0.917). Пак `mood` по
+умолчанию **остаётся выключенным**; T0 — предсказатель по умолчанию.
+
+Воспроизведение:
+
+```bash
+node scripts/eval_synthetic.mjs
+python3 scripts/ml_eval.py evaluate \
+  --labels eval-labels/synthetic-golden.jsonl \
+  --preds bench-results/eval-synthetic-preds.json
+```
 
 ## Согласие с DeepSeek-разметкой: T0 (TFD-2.13)
 
