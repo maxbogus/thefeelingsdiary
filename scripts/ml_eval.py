@@ -30,6 +30,7 @@ import os
 import random
 import re
 import sys
+import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
@@ -227,6 +228,10 @@ class LabelingSkipped(RuntimeError):
     """Разметка недоступна (нет ключа/пакета); прогон продолжается без метки."""
 
 
+class LabelingError(RuntimeError):
+    """Ошибка внешнего API разметки (HTTP/сеть)."""
+
+
 class GigaChatLabeler:
     """Разметка через GigaChat-2 (litellm, OAuth по `GIGACHAT_CREDENTIALS`).
 
@@ -327,6 +332,120 @@ class OllamaLabeler:
         return "normal"
 
 
+class DeepSeekLabeler:
+    """Разметка DeepSeek через PlusVibe (OpenAI-совместимый агрегатор).
+
+    Эндпоинт -- `PLUSVIBE_BASE_URL` (по умолчанию https://plusvibeapi.ru/v1),
+    ключ -- `PLUSVIBE_API_KEY`. `reasoning_effort="none"` обязателен: иначе
+    DeepSeek «думает» в `reasoning_content` и оставляет `content` пустым.
+    Без ключа `available()` = False, сеть не трогается (soft-degradation).
+    """
+
+    DEFAULT_BASE_URL = "https://plusvibeapi.ru/v1"
+    DEFAULT_MODEL = "deepseek-v4-flash-0731:free"
+    PROMPT = GigaChatLabeler.PROMPT
+    #: Ключи окружения (первый непустой), как в коннекторе фреймворка.
+    API_KEY_ENVS: tuple[str, ...] = (
+        "PLUSVIBE_API_KEY",
+        "DEEPSEEK_API_KEY",
+        "OPENAI_API_KEY",
+    )
+
+    def __init__(self, model: str = "") -> None:
+        self._model = model or os.environ.get("TFD_PLUSVIBE_MODEL", self.DEFAULT_MODEL)
+
+    @staticmethod
+    def api_key() -> str:
+        for name in DeepSeekLabeler.API_KEY_ENVS:
+            value = os.environ.get(name)
+            if value:
+                return value
+        return ""
+
+    @staticmethod
+    def base_url() -> str:
+        default = DeepSeekLabeler.DEFAULT_BASE_URL
+        return (os.environ.get("PLUSVIBE_BASE_URL") or default).rstrip("/")
+
+    @staticmethod
+    def available() -> bool:
+        return bool(DeepSeekLabeler.api_key())
+
+    def build_payload(self, text: str) -> dict[str, object]:
+        """Тело запроса к `/chat/completions`; reasoning выключен."""
+        return {
+            "model": self._model,
+            "messages": [
+                {"role": "user", "content": self.PROMPT.format(text=text[:2000])}
+            ],
+            "stream": False,
+            "temperature": 0,
+            "top_p": 1,
+            "max_tokens": 64,
+            "reasoning_effort": "none",
+        }
+
+    def label(self, text: str) -> str:
+        return self.extract_label(self._post(self.build_payload(text)))
+
+    def _post(self, payload: dict[str, object]) -> str:
+        """POST `/chat/completions`; при HTTP 400 с `temperature` -- повтор с 1.0."""
+        target = self.base_url() + "/chat/completions"
+
+        def send(body: dict[str, object]) -> str:
+            request = urllib.request.Request(
+                target,
+                data=json.dumps(body).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "Authorization": f"Bearer {self.api_key()}",
+                },
+            )
+            try:
+                with urllib.request.urlopen(request, timeout=60) as response:
+                    data = json.load(response)
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", "replace")[:300]
+                raise LabelingError(f"HTTP {exc.code}: {detail}") from exc
+            except urllib.error.URLError as exc:
+                raise LabelingError(f"API недоступен на {target}: {exc}") from exc
+            return DeepSeekLabeler._content_of(data)
+
+        try:
+            return send(payload)
+        except LabelingError as exc:
+            if "temperature" in str(exc) and payload.get("temperature") != 1.0:
+                retry = dict(payload)
+                retry["temperature"] = 1.0
+                return send(retry)
+            raise
+
+    @staticmethod
+    def _content_of(data: object) -> str:
+        """`choices[0].message.content` из ответа (`reasoning_content` не берём)."""
+        if not isinstance(data, dict):
+            return ""
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices:
+            return ""
+        first = choices[0]
+        if not isinstance(first, dict):
+            return ""
+        message = first.get("message")
+        if not isinstance(message, dict):
+            return ""
+        return str(message.get("content") or "")
+
+    @staticmethod
+    def extract_label(content: str) -> str:
+        """Первая известная метка в тексте ответа; иначе `normal`."""
+        lowered = content.strip().lower()
+        for label in LABELS:
+            if label in lowered:
+                return label
+        return "normal"
+
+
 class TextGenerator(Protocol):
     """Контракт генератора: (настроение, seed, попытка) -> текст записи."""
 
@@ -387,6 +506,8 @@ def _make_labeler(provider: str, model: str) -> Labeler | None:
     """Выбирает разметчик по провайдеру; `None` -- недоступен (skip)."""
     if provider == "ollama":
         return OllamaLabeler(model) if OllamaLabeler.available() else None
+    if provider == "deepseek":
+        return DeepSeekLabeler(model) if DeepSeekLabeler.available() else None
     return GigaChatLabeler() if GigaChatLabeler.available() else None
 
 
@@ -703,6 +824,23 @@ def selftest() -> None:
     assert synth[0]["bucket"] == bucket_of(synth[0]["length"])
     assert synthesize_records(_EmptyGenerator(), per_class=3) == []
 
+    # DeepSeek (PlusVibe): payload/парсинг/availability без сети.
+    assert DeepSeekLabeler.extract_label("отлично, good") == "good"
+    assert DeepSeekLabeler.extract_label("TERRIBLE") == "terrible"
+    assert DeepSeekLabeler.extract_label("без метки") == "normal"
+    ds_payload = DeepSeekLabeler().build_payload("тест")
+    assert ds_payload["reasoning_effort"] == "none"
+    assert ds_payload["temperature"] == 0
+    assert ds_payload["model"]
+    assert ds_payload["messages"][0]["role"] == "user"  # type: ignore[index]
+    saved_key = os.environ.pop("PLUSVIBE_API_KEY", None)
+    try:
+        assert DeepSeekLabeler.available() is False
+        assert _make_labeler("deepseek", "") is None
+    finally:
+        if saved_key is not None:
+            os.environ["PLUSVIBE_API_KEY"] = saved_key
+
     print("selftest: OK")
 
 
@@ -728,7 +866,7 @@ def main(argv: list[str] | None = None) -> int:
     p_label.add_argument("--cache", type=Path)
     p_label.add_argument("--out", required=True, type=Path)
     p_label.add_argument(
-        "--provider", choices=["gigachat", "ollama"], default="gigachat"
+        "--provider", choices=["gigachat", "ollama", "deepseek"], default="gigachat"
     )
     p_label.add_argument("--model", default="")
     p_synth = sub.add_parser("synthesize", help="сбалансированный синтетический эталон")
@@ -777,11 +915,10 @@ def main(argv: list[str] | None = None) -> int:
         )
         records = label_messages(messages, labeler, LabelCache(ns.cache))
         if not records:
-            reason = (
-                "Ollama недоступен (localhost:11434)"
-                if ns.provider == "ollama"
-                else "GIGACHAT_CREDENTIALS не задан"
-            )
+            reason = {
+                "ollama": "Ollama недоступен (localhost:11434)",
+                "deepseek": "PLUSVIBE_API_KEY не задан",
+            }.get(ns.provider, "GIGACHAT_CREDENTIALS не задан")
             print(
                 json.dumps({"skipped": True, "provider": ns.provider, "reason": reason})
             )

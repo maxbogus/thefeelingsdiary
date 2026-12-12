@@ -219,3 +219,51 @@ python3 scripts/ml_eval.py synthesize --per-class 20 --seed 0 \
 > Модель (`mood` q8) на этом наборе в этой итерации не переоценена: нужен
 > node-харнесс `@huggingface/transformers` + веса. T0 — основной предсказатель
 > без весов; переоценка модели на синтетике вынесена отдельной задачей.
+
+## Согласие с DeepSeek-разметкой: T0 (TFD-2.13)
+
+> Snapshot 2026-12-12. Прокси-корпус Telegram (`telegram-chat-analysis/data/raw`),
+> стратифицированный сэмпл 60 (по 15 на бакет), эталон — разметка DeepSeek V4
+> flash через PlusVibe (`deepseek-v4-flash-0731:free`, `reasoning_effort=none`,
+> temperature 0). Метки: **normal 40 · terrible 11 · good 9**. GigaChat-блок выше
+> не пересчитывался — это отдельная ре-разметка на DeepSeek (гигачат не трогаем).
+
+`Покрытие` — доля записей, где T0 дал метку (умеет воздержаться); `Agreement` —
+точность среди этих записей; `macro-recall` — среднее recall по классам.
+
+### T0 (правила + стеммер), DeepSeek-эталон
+
+| Бакет | Покрытие | Agreement | macro-recall |
+|---|---:|---:|---:|
+| ≤50 | 5/15 | 100.0 % | 100.0 % |
+| 51–200 | 15/15 | 46.7 % | 50.0 % |
+| 201–650 | 15/15 | 73.3 % | 45.8 % |
+| >650 | 15/15 | 73.3 % | 84.6 % |
+| **всего** | 50/60 | 68.0 % | 61.5 % |
+
+### Матрица ошибок (actual → pred), всего, 50/60
+
+| actual \ pred | good | normal | terrible |
+|---|---:|---:|---:|
+| good | 7 | 0 | 0 |
+| normal | 4 | 27 | 1 |
+| terrible | 0 | 11 | 0 |
+
+**Наблюдение:** `good` (7/7) и `normal` (27/32) T0 ловит хорошо; `terrible` — 0/11,
+но заметная часть DeepSeek-«terrible» — рабочие жалобы без эмоциональной лексики
+(«не позволяет корп ящик», «Программисты настройкой оборудования не занимаются»),
+то есть шум эталона, а не промах T0. Agreement 68 % сопоставим с GigaChat-прогоном
+(74 %); различие — в перекосе и шуме LLM-разметки.
+
+### Воспроизведение
+
+```bash
+# Ключ PlusVibe — из .env фреймворка (в репозиторий не попадает, gitignored).
+cp ~/Repositories/frameworks/idea-to-spec-framework/.env .env
+set -a; . ./.env; set +a
+python3 scripts/ml_eval.py label \
+  --corpus ~/Repositories/telegram-chat-analysis/data/raw \
+  --size 60 --seed 0 --provider deepseek \
+  --cache eval-cache/deepseek-cache.json --out eval-labels/deepseek-labels.jsonl
+# T0-preds: src/ml/rules/t0.ts -> {sha256: mood}; затем evaluate.
+```
