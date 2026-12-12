@@ -2,6 +2,7 @@ import { Fragment, useEffect, type MouseEvent, type ReactElement } from 'react';
 import { EMPTY_FILTER, type EntryFilter } from '@/entities/entry/filter';
 import type { Entry } from '@/entities/entry/schema';
 import { highlightSegments, normalizeQuery } from '@/entities/entry/search';
+import { DigestPanel } from '@/features/insights/DigestPanel';
 import { formatDate, preview } from '@/features/list/entry-format';
 import { PAGE_SIZE } from '@/features/list/feed';
 import { ListFilters } from '@/features/list/ListFilters';
@@ -176,6 +177,10 @@ export function EntryList({
           shown={feed.shown}
           total={feed.total}
         />
+
+        {/* Дайджест (TFD-2.8) висит в шапке списка и не скроллится: числа
+            считаются по всем записям, независимо от фильтра и поиска. */}
+        <DigestPanel entries={entries} />
       </div>
 
       <div className="list__scroll" ref={listRef}>

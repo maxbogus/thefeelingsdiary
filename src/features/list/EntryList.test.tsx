@@ -171,7 +171,7 @@ describe('EntryList', () => {
 
     expect(screen.getByText('Показано 50 из 60')).toBeVisible();
     // Счётчик месяца живёт по полному набору, а не по окну.
-    expect(screen.getByText('60')).toBeVisible();
+    expect(screen.getByText('60', { selector: '.month__count' })).toBeVisible();
 
     await user.click(screen.getByRole('button', { name: 'Показать ещё 10' }));
 
