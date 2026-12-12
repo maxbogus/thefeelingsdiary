@@ -24,11 +24,16 @@
 |---|---|---|---|---|---|
 | `mood` | `rubert-tiny2-russian-sentiment` (конвертация наша) | int8 → WASM, fp16 → WebGPU | 29.4 МБ / ~60 МБ | MIT | `TFD-2.1` |
 | `mood-multi` | `distilbert-base-multilingual-cased-sentiments-student` | int8 | 136 МБ | Apache-2.0 | `TFD-3.3` |
-| `semantic` | `paraphrase-multilingual-MiniLM-L12-v2` | int8 | 118 МБ | Apache-2.0 | `TFD-2.7` |
+| `semantic` | `paraphrase-multilingual-MiniLM-L12-v2` | int8 | 118 МБ | Apache-2.0 | `TFD-2.7` (ADR-006: не включён) |
 | `emotions` | GoEmotions-совместимая (мультиязычная) | — | ~179 МБ | не подтверждена | `TFD-3.2` |
 
 Размеры — фактические, из `huggingface.co/api/models/<id>?blobs=true`
 (проверено 2026-12-06), а не оценки «на глаз».
+
+> `semantic` (TFD-2.7): пак **не включён** — веса 118 МБ не отгружены, выигрыш
+> semantic vs lexical не измерен. Решение и план пересмотра —
+> `docs/ADR-006-semantic-pack.md`; гейт по длине (≥ 200 символов) и ранжирование
+> готовы в `src/ml/semantic.ts`.
 
 ### `mood` — конвертация TFD-2.1 (фактические артефакты)
 
