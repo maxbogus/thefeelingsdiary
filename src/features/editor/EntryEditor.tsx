@@ -8,6 +8,7 @@ import { useMoodHint } from '@/features/insights/useMoodHint';
 import { MoodPicker } from '@/features/mood/MoodPicker';
 import type { MlConsent } from '@/ml/consent';
 import type { MlTier } from '@/ml/probe';
+import { DEFAULT_SETTINGS, type MlSettings } from '@/ml/settings';
 
 /**
  * Редактор записи (TFD-1.5): паритет тулбара старого сайта
@@ -36,6 +37,8 @@ export interface EntryEditorProps {
   readonly consent?: MlConsent | null;
   /** Ступень compute-лестницы устройства (из `meta.mlState`). */
   readonly tier?: MlTier;
+  /** Настройки ML: порог θ и режим «не предлагать» (TFD-3.4). */
+  readonly settings?: MlSettings;
 }
 
 interface ToolbarAction {
@@ -103,6 +106,7 @@ export function EntryEditor({
   onDelete,
   consent = null,
   tier = 'T0',
+  settings = DEFAULT_SETTINGS,
 }: EntryEditorProps): ReactElement {
   const [title, setTitle] = useState(entry.title);
   const [mood, setMood] = useState<Mood | null>(entry.mood);
@@ -116,6 +120,8 @@ export function EntryEditor({
     entry,
     consent,
     tier,
+    thresholds: settings.thresholds,
+    noSuggest: settings.noSuggest,
     onAnalysis: (analysis) => {
       onSave({ analysis });
     },

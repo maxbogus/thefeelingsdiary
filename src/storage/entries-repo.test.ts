@@ -152,6 +152,29 @@ describe('createEntriesRepo — батч и валидация', () => {
     expect(byMood.map((entry) => entry.title)).toEqual(['хорошо']);
     db.close();
   });
+
+  it('clearAnalyses убирает кэш анализа, оставляя записи', async () => {
+    const { db, repo } = await setup();
+    const entry = await repo.create();
+    await repo.put({
+      ...entry,
+      analysis: {
+        textHash: 'h',
+        source: 'rules',
+        mood: 'good',
+        confidence: 0.5,
+        provenance: {},
+        createdAt: '2026-12-13T00:00:00Z',
+      },
+    });
+    expect((await repo.get(entry.id))?.analysis).toBeDefined();
+
+    const cleared = await repo.clearAnalyses();
+    expect(cleared).toBe(1);
+    expect((await repo.get(entry.id))?.analysis).toBeUndefined();
+    expect(await repo.count()).toBe(1);
+    db.close();
+  });
 });
 
 describe('createEntryId', () => {

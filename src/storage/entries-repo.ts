@@ -42,6 +42,7 @@ export interface EntriesRepo {
   update(id: string, patch: EntryPatch): Promise<Entry | undefined>;
   putMany(entries: readonly Entry[]): Promise<number>;
   remove(id: string): Promise<void>;
+  clearAnalyses(): Promise<number>;
   count(): Promise<number>;
 }
 
@@ -128,6 +129,23 @@ export function createEntriesRepo(db: IDBPDatabase<TfdDatabase>): EntriesRepo {
       await Promise.all(entries.map((entry) => store.put(entry)));
       await tx.done;
       return entries.length;
+    },
+
+    async clearAnalyses() {
+      const entries = await db.getAll('entries');
+      const next: Entry[] = [];
+      for (const entry of entries) {
+        if (entry.analysis === undefined) continue;
+        const rest = { ...entry };
+        delete rest.analysis;
+        next.push(rest);
+      }
+      if (next.length === 0) return 0;
+      const tx = db.transaction('entries', 'readwrite');
+      const store = tx.objectStore('entries');
+      await Promise.all(next.map((entry) => store.put(entry)));
+      await tx.done;
+      return next.length;
     },
 
     async remove(id) {

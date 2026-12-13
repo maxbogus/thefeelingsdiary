@@ -15,12 +15,14 @@ import {
 import type { LegacyReadResult } from '@/features/migration/legacy-source';
 import { MoodPicker } from '@/features/mood/MoodPicker';
 import { MlPanel } from '@/features/insights/MlPanel';
+import { MlSettingsPanel } from '@/features/insights/MlSettingsPanel';
 import { loadConsent, saveConsent, type MlConsent } from '@/ml/consent';
 import { PACK_SIZE_LABEL, ORT_RUNTIME_LABEL } from '@/ml/packs';
 import { UpdatePrompt } from '@/features/pwa/UpdatePrompt';
 import { DevPanel } from '@/ml/DevPanel';
 import { BenchPanel } from '@/ml/BenchPanel';
 import { ensureMlState, type MlState } from '@/ml/state';
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, type MlSettings } from '@/ml/settings';
 import {
   applyMigration,
   backupLegacyRaw,
@@ -77,6 +79,7 @@ export function App(): ReactElement {
   const removeEntry = useDiary((state) => state.removeEntry);
   const restoreLastDeleted = useDiary((state) => state.restoreLastDeleted);
   const dismissDeleted = useDiary((state) => state.dismissDeleted);
+  const resetAnalysisCache = useDiary((state) => state.resetAnalysisCache);
 
   const [stage, setStage] = useState<Stage>('booting');
   const [legacy, setLegacy] = useState<LegacyReadResult | null>(null);
@@ -87,9 +90,29 @@ export function App(): ReactElement {
   const [mlState, setMlState] = useState<MlState | null>(null);
   // Согласие на локальный ML-анализ (TFD-2.3); null — ещё не спрашивали.
   const [consent, setConsent] = useState<MlConsent | null>(null);
+  // Настройки ML (TFD-3.4): порог θ и режим «не предлагать».
+  const [settings, setSettings] = useState<MlSettings>(DEFAULT_SETTINGS);
   const dbRef = useRef<IDBPDatabase<TfdDatabase> | null>(null);
   const repoRef = useRef<EntriesRepo | null>(null);
   const cancellationRef = useRef<boolean>(false);
+
+  // Настройки ML (TFD-3.4): пишем в meta.settings; смена θ инвалидирует rules-кэш,
+  // иначе подсказка на том же тексте осталась бы прежней.
+  const persistSettings = (next: MlSettings): void => {
+    setSettings(next);
+    const currentDb = dbRef.current;
+    if (currentDb !== null) void saveSettings(currentDb, next).catch(() => undefined);
+  };
+  const handleSettingsChange = (next: MlSettings): void => {
+    const changed =
+      next.thresholds.hi !== settings.thresholds.hi ||
+      next.thresholds.lo !== settings.thresholds.lo;
+    persistSettings(next);
+    if (changed) void resetAnalysisCache();
+  };
+  const handleResetCache = (): void => {
+    void resetAnalysisCache();
+  };
   // Скроллер ленты: окно `.list__scroll` (поиск и фильтры висят над ним) —
   // от него зависят и липкие заголовки дат, и сентинел инфинити-скролла.
   const [scrollRoot, setScrollRoot] = useState<HTMLElement | null>(null);
@@ -121,6 +144,12 @@ export function App(): ReactElement {
         void loadConsent(db)
           .then((stored) => {
             if (!isCancelled()) setConsent(stored ?? null);
+          })
+          .catch(() => undefined);
+        // Настройки ML (TFD-3.4): θ и «не предлагать», не блокируя старт.
+        void loadSettings(db)
+          .then((stored) => {
+            if (!isCancelled()) setSettings(stored);
           })
           .catch(() => undefined);
         await init(repo);
@@ -483,6 +512,12 @@ export function App(): ReactElement {
                       persistConsent('disabled');
                     }}
                   />
+                  <MlSettingsPanel
+                    settings={settings}
+                    mlState={mlState}
+                    onChange={handleSettingsChange}
+                    onResetCache={handleResetCache}
+                  />
                   <p className="empty empty--desktop">Выберите запись слева или создайте новую.</p>
                 </>
               ) : (
@@ -492,6 +527,7 @@ export function App(): ReactElement {
                     entry={selected}
                     consent={consent}
                     tier={mlState?.tier ?? 'T0'}
+                    settings={settings}
                     onSave={(patch) => {
                       void saveEntry(selected.id, patch);
                     }}
@@ -560,6 +596,21 @@ export function App(): ReactElement {
             rel="noopener noreferrer"
           >
             <img src={alphaFunctionLogo} alt="Alpha Function" width={32} height={32} />
+          </a>
+        </div>
+        {/* Обратная связь (TFD-3.11): статические ссылки, без сервера и запросов. */}
+        <div className="app-footer__feedback">
+          <span className="app-footer__feedback-label">Обратная связь:</span>
+          <a href="mailto:maxbogus@vk.com" aria-label="Написать на почту">
+            maxbogus@vk.com
+          </a>
+          <a
+            href="https://t.me/maxbogus"
+            aria-label="Написать в Telegram"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            @maxbogus
           </a>
         </div>
       </footer>

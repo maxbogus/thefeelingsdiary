@@ -5,6 +5,7 @@ import type { Engine } from '@/ml/client';
 import type { MlConsent } from '@/ml/consent';
 import { readInferenceGuards } from '@/ml/guards';
 import type { MlTier } from '@/ml/probe';
+import type { T0Thresholds } from '@/ml/rules/t0';
 
 /** «Пользователь перестал печатать» (ADR-002 «Триггер инференса»). */
 export const IDLE_DELAY_MS = 2000;
@@ -20,6 +21,10 @@ export interface UseMoodHintOptions {
   readonly tier: MlTier;
   /** Сохраняет кэш анализа в запись (не трогает текст и настроение). */
   readonly onAnalysis: (analysis: Analysis) => void;
+  /** Пороги θ оценки T0 (TFD-3.4); `undefined` — пороги по умолчанию. */
+  readonly thresholds?: T0Thresholds;
+  /** Режим «не предлагать»: не показывать подсказку (TFD-3.4). */
+  readonly noSuggest?: boolean;
 }
 
 export interface UseMoodHintResult {
@@ -38,6 +43,8 @@ export function useMoodHint({
   consent,
   tier,
   onAnalysis,
+  thresholds,
+  noSuggest = false,
 }: UseMoodHintOptions): UseMoodHintResult {
   const [hint, setHint] = useState<MoodHint | null>(null);
 
@@ -81,10 +88,11 @@ export function useMoodHint({
             tier,
             guards,
             createEngine: ensureEngine,
+            ...(thresholds === undefined ? {} : { t0: { thresholds } }),
           });
           if (cancelled || result === null) return;
           if (!result.cached) onAnalysisRef.current(result.analysis);
-          if (result.hintMood !== null) {
+          if (!noSuggest && result.hintMood !== null) {
             setHint({ mood: result.hintMood, source: result.source });
           }
         } catch (error) {
@@ -98,7 +106,7 @@ export function useMoodHint({
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [text, consent, tier, ensureEngine]);
+  }, [text, consent, tier, ensureEngine, thresholds, noSuggest]);
 
   return { hint };
 }

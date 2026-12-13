@@ -103,6 +103,19 @@ describe('App', () => {
     expect(alpha.querySelector('img')).toHaveAttribute('alt', 'Alpha Function');
   });
 
+  it('показывает форму обратной связи: почта и Telegram (TFD-3.11)', async () => {
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    const mail = screen.getByRole('link', { name: /Написать на почту/ });
+    expect(mail).toHaveAttribute('href', 'mailto:maxbogus@vk.com');
+    expect(mail).toHaveTextContent('maxbogus@vk.com');
+
+    const tg = screen.getByRole('link', { name: /Написать в Telegram/ });
+    expect(tg).toHaveAttribute('href', 'https://t.me/maxbogus');
+    expect(tg).toHaveTextContent('@maxbogus');
+  });
+
   it('даёт сохранить копию дневника из шапки (US-6, TFD-1.8a)', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });

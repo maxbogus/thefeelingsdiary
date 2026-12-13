@@ -159,6 +159,22 @@
   height: var(--size-social);
 }
 
+/* Обратная связь (TFD-3.11): почта и Telegram под соц-ссылками. */
+.app-footer__feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2) var(--space-3);
+  padding: var(--space-2) 0;
+  font: var(--type-date);
+  color: var(--color-text-muted);
+}
+
+.app-footer__feedback a {
+  color: var(--color-text);
+}
+
 /* Тост удаления: слой выше контента, ниже ничего не блокирует (TFD-1.22). */
 .toast {
   position: fixed;
@@ -396,6 +412,32 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
+}
+
+/* Настройки ML (TFD-3.4): пороги θ, «не предлагать», сброс кэша. */
+.ml-settings__row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0 0 var(--space-2);
+}
+
+.ml-settings__label {
+  font: var(--type-entry-text);
+  color: var(--color-text-muted);
+}
+
+.ml-settings__range {
+  width: 100%;
+}
+
+.ml-settings__check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  font: var(--type-entry-text);
+  color: var(--color-text);
 }
 
 /* Подсказка настроения у редактора (TFD-2.4): тихая строка под пикером.

@@ -54,6 +54,7 @@ export interface DiaryState {
   readonly createEntry: (mood: Mood | null) => Promise<string | null>;
   readonly saveEntry: (id: string, patch: EntryPatch) => Promise<void>;
   readonly removeEntry: (id: string) => Promise<void>;
+  readonly resetAnalysisCache: () => Promise<number>;
   readonly restoreLastDeleted: () => Promise<string | null>;
   readonly dismissDeleted: () => void;
   readonly setError: (message: string | null) => void;
@@ -190,6 +191,19 @@ export const useDiary = create<DiaryState>()((set, get) => ({
     } catch (error) {
       set({ error: describeError(error) });
       return null;
+    }
+  },
+
+  async resetAnalysisCache() {
+    const { repo } = get();
+    if (repo === null) return 0;
+    try {
+      const cleared = await repo.clearAnalyses();
+      await get().refresh();
+      return cleared;
+    } catch (error) {
+      set({ error: describeError(error) });
+      return 0;
     }
   },
 
