@@ -32,6 +32,8 @@ export interface EntryEditorProps {
   readonly entry: Entry;
   readonly onSave: (patch: EntryEditorPatch) => void;
   readonly onClose: () => void;
+  /** Явный вход «новая запись» из открытой записи; без него кнопки нет. */
+  readonly onNew?: () => void;
   readonly onDelete: () => void;
   /** Согласие на локальный ML (TFD-2.4); `null` — ещё не спрашивали. */
   readonly consent?: MlConsent | null;
@@ -103,6 +105,7 @@ export function EntryEditor({
   entry,
   onSave,
   onClose,
+  onNew,
   onDelete,
   consent = null,
   tier = 'T0',
@@ -185,6 +188,12 @@ export function EntryEditor({
     onClose();
   };
 
+  /** Новая запись из редактора (баг: из открытой записи не было явного входа). */
+  const newEntry = (): void => {
+    flushRef.current();
+    onNew?.();
+  };
+
   const editor = useEditor({
     extensions: [
       StarterKit,
@@ -215,6 +224,17 @@ export function EntryEditor({
           ← К списку
         </button>
         <div className="editor__header-right">
+          {onNew === undefined ? null : (
+            <button
+              type="button"
+              className="link"
+              onClick={newEntry}
+              aria-label="Создать новую запись"
+              title="Создать новую запись"
+            >
+              Новая
+            </button>
+          )}
           <button type="button" className="link editor__delete" onClick={onDelete}>
             Удалить
           </button>

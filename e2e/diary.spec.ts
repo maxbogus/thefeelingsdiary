@@ -15,9 +15,9 @@ async function openDiary(page: Page): Promise<void> {
 test('создаёт, редактирует и переживает reload (CRUD)', async ({ page }) => {
   await openDiary(page);
 
-  // Список открыт на полный экран; создание стартует из таба «Новая запись».
+  // Список открыт на полный экран; создание стартует из таба «Новая запись»,
+  // редактор открывается сразу (баг: раньше сначала шёл экран эмоций).
   await page.getByRole('tab', { name: 'Новая запись' }).click();
-  await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
   const editor = page.getByRole('region', { name: 'Редактор записи' });
   await expect(editor).toBeVisible();
 
@@ -36,7 +36,7 @@ test('удаляет запись', async ({ page }) => {
   await openDiary(page);
 
   await page.getByRole('tab', { name: 'Новая запись' }).click();
-  await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
+  await expect(page.getByRole('region', { name: 'Редактор записи' })).toBeVisible();
 
   // Карточка живёт в списке — возвращаемся на таб «Дневник», чтобы удалить.
   await page.getByRole('tab', { name: 'Дневник' }).click();
@@ -54,7 +54,6 @@ test('поиск находит запись по слову из тела', asy
   await openDiary(page);
 
   await page.getByRole('tab', { name: 'Новая запись' }).click();
-  await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
   const editor = page.getByRole('region', { name: 'Редактор записи' });
   await editor.getByRole('textbox', { name: 'Заголовок записи' }).fill('Кошка');
   await editor.locator('.prose').click();
@@ -113,16 +112,17 @@ test.describe('мобильный каркас (≤860px)', () => {
     // Вход создания виден в списке (на десктопе он скрыт CSS).
     await page.getByRole('button', { name: 'Создать запись', exact: true }).click();
 
-    // Экран создания: пикер настроения на месте, пустая запись ещё не создана.
-    await page.getByRole('button', { name: 'Хорошо', exact: true }).click();
-
-    // Запись создалась и открылся редактор.
+    // Кнопка сразу создаёт запись и открывает редактор (баг: раньше — экран эмоций).
     const editor = page.getByRole('region', { name: 'Редактор записи' });
     await expect(editor).toBeVisible();
     await expect(page.locator('.entry')).toHaveCount(1);
 
-    // «← К списку» возвращает к истории.
+    // Вводим заголовок (иначе пустой черновик удалится при закрытии).
+    await editor.getByRole('textbox', { name: 'Заголовок записи' }).fill('Мобильная');
+
+    // «← К списку» возвращает к истории; запись остаётся.
     await editor.getByRole('button', { name: '← К списку' }).click();
     await expect(page.getByRole('region', { name: 'Записи' })).toBeVisible();
+    await expect(page.locator('.entry')).toHaveCount(1);
   });
 });

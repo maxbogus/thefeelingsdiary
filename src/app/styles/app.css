@@ -475,30 +475,8 @@
   overscroll-behavior: contain;
 }
 
-.quick {
-  margin: 0;
-  padding: var(--space-2) var(--space-3);
-  background: var(--color-surface);
-}
-
-.quick__label {
-  margin: 0 0 var(--space-2);
-  font: var(--type-p);
-  color: var(--color-text-muted);
-}
-
-/* Подсказка живёт рядом с настроением, а не в конце списка (TFD-1.27). */
-.quick__hint {
-  margin: var(--space-2) 0 0;
-  font: var(--type-date);
-  color: var(--color-text-faint);
-}
-
-/* Возврат из мобильного экрана создания в список (TFD-1.40). На десктопе не
-   нужен — обе панели видны, экран не переключается. */
-.create-back {
-  display: none;
-}
+/* Экран быстрого создания (`.quick` + `.create-back`) удалён: «Новая запись»
+   сразу открывает редактор, а настроение выбирается внутри него. */
 
 /* Панель «Анализ на устройстве» (TFD-2.3): согласие, размер, бейдж «локально». */
 .ml-panel {
@@ -1233,10 +1211,6 @@
     display: inline-block;
   }
 
-  .create-back {
-    display: block;
-  }
-
   /* «Выберите запись слева» — подсказка split-панели; на мобильном «слева» нет. */
   .empty--desktop {
     display: none;
@@ -1272,7 +1246,6 @@
 
   .app-bar,
   .app-footer,
-  .quick,
   .filters,
   .tabs,
   .list__more {

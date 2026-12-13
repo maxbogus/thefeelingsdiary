@@ -29,9 +29,8 @@ test.describe('политика слабых устройств (TFD-2.9)', () =
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'Feelings diary' })).toBeVisible();
 
-    // Список открыт на весь экран; создание — из таба «Новая запись».
+    // Список открыт на весь экран; создание — из таба «Новая запись» (сразу редактор).
     await page.getByRole('tab', { name: 'Новая запись' }).click();
-    await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
     const editor = page.getByRole('region', { name: 'Редактор записи' });
     await expect(editor).toBeVisible();
     await editor.getByRole('textbox', { name: 'Заголовок записи' }).fill('Экономия трафика');

@@ -26,6 +26,11 @@ export interface DiaryState {
   readonly error: string | null;
   readonly selectedId: string | null;
   /**
+   * id записи, созданной кнопкой «Новая запись», в которую ещё ничего не ввели.
+   * Нужен, чтобы закрытие редактора убирало пустой черновик, а не плодило карточки.
+   */
+  readonly draftId: string | null;
+  /**
    * Последняя удалённая запись — живёт до `dismissDeleted()` (TFD-1.22).
    * Храним целиком, а не id: undo восстанавливает запись тем же `put`, что и миграция,
    * и не требует похода в IndexedDB до нажатия «Отменить».
@@ -56,7 +61,9 @@ export interface DiaryState {
   readonly init: (repo: EntriesRepo) => Promise<void>;
   readonly refresh: () => Promise<void>;
   readonly select: (id: string | null) => void;
-  readonly openCreate: () => void;
+  readonly openCreate: () => Promise<string | null>;
+  readonly closeEditor: () => Promise<void>;
+  readonly discardEmptyDraft: () => Promise<void>;
   readonly setFilter: (filter: EntryFilter) => void;
   readonly setView: (view: 'diary' | 'insights' | 'settings' | 'data') => void;
   /** Полноэкранный экран внутри «Дневника»: список или запись (TFD-2.15). */
@@ -76,12 +83,18 @@ function describeError(error: unknown): string {
   return 'Неизвестная ошибка хранилища';
 }
 
+/** Пустая запись: ничего не введено (заголовок, текст, настроение). */
+function isEmptyEntry(entry: Entry): boolean {
+  return entry.title === '' && entry.mood === null && entry.text === '';
+}
+
 export const useDiary = create<DiaryState>()((set, get) => ({
   repo: null,
   entries: [],
   loading: false,
   error: null,
   selectedId: null,
+  draftId: null,
   lastDeleted: null,
   filter: EMPTY_FILTER,
   screen: 'list',
@@ -114,10 +127,38 @@ export const useDiary = create<DiaryState>()((set, get) => ({
     set({ selectedId: id, screen: id === null ? 'list' : 'editor', view: 'diary' });
   },
 
-  openCreate() {
-    // Пустой экран редактора: пикер настроения — первый шаг (US-3), но запись
-    // появляется только по тапу по настроению, а не от самой кнопки (TFD-1.40).
-    set({ selectedId: null, screen: 'editor', view: 'diary' });
+  async openCreate() {
+    // Создаём запись сразу и открываем редактор — можно печатать без лишнего шага
+    // выбора настроения. Пустой неиспользованный черновик перед этим убираем,
+    // чтобы не копить карточки «Пустая запись».
+    await get().discardEmptyDraft();
+    const id = await get().createEntry(null);
+    if (id !== null) set({ draftId: id });
+    return id;
+  },
+
+  async closeEditor() {
+    // Уход из редактора к списку: пустой неиспользованный черновик не сохраняем.
+    await get().discardEmptyDraft();
+    set({ selectedId: null, draftId: null, screen: 'list', view: 'diary' });
+  },
+
+  async discardEmptyDraft() {
+    const { repo, selectedId, draftId, entries } = get();
+    if (repo === null || selectedId === null || selectedId !== draftId) return;
+    const current = entries.find((entry) => entry.id === selectedId);
+    // draftId снимается при первом же сохранении (см. saveEntry), поэтому сюда
+    // попадают только действительно нетронутые черновики.
+    if (current === undefined || !isEmptyEntry(current)) return;
+    try {
+      await repo.remove(selectedId);
+      set((state) => ({
+        entries: state.entries.filter((entry) => entry.id !== selectedId),
+        draftId: null,
+      }));
+    } catch (error) {
+      set({ error: describeError(error) });
+    }
   },
 
   setFilter(filter) {
@@ -153,6 +194,9 @@ export const useDiary = create<DiaryState>()((set, get) => ({
   },
 
   async saveEntry(id, patch) {
+    // Первое сохранение = запись «тронута»; пустым черновиком она уже не считается
+    // (иначе закрытие редактора удалило бы только что введённый текст).
+    if (get().draftId === id) set({ draftId: null });
     const { repo } = get();
     if (repo === null) return;
 
@@ -184,6 +228,7 @@ export const useDiary = create<DiaryState>()((set, get) => ({
         // Удалили открытую запись — возвращаемся к списку, а не к пустому
         // экрану редактора (TFD-1.40).
         screen: state.selectedId === id ? 'list' : state.screen,
+        draftId: state.draftId === id ? null : state.draftId,
         lastDeleted: deleted,
       }));
     } catch (error) {

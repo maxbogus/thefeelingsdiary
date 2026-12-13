@@ -1,7 +1,6 @@
 import type { IDBPDatabase } from 'idb';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useDiary } from '@/app/store';
-import type { Mood } from '@/entities/entry/schema';
 import alphaFunctionLogo from '@/app/assets/alpha-function-logo.svg';
 import githubLogo from '@/app/assets/github-logo.svg';
 import vkLogo from '@/app/assets/vk-logo.svg';
@@ -14,7 +13,6 @@ import {
   readLegacyFromStorage,
 } from '@/features/migration/legacy-source';
 import type { LegacyReadResult } from '@/features/migration/legacy-source';
-import { MoodPicker } from '@/features/mood/MoodPicker';
 import { InsightsPanel } from '@/features/insights/InsightsPanel';
 import { MlPanel } from '@/features/insights/MlPanel';
 import { MlSettingsPanel } from '@/features/insights/MlSettingsPanel';
@@ -79,7 +77,7 @@ export function App(): ReactElement {
   const refresh = useDiary((state) => state.refresh);
   const select = useDiary((state) => state.select);
   const openCreate = useDiary((state) => state.openCreate);
-  const createEntry = useDiary((state) => state.createEntry);
+  const closeEditor = useDiary((state) => state.closeEditor);
   const saveEntry = useDiary((state) => state.saveEntry);
   const removeEntry = useDiary((state) => state.removeEntry);
   const restoreLastDeleted = useDiary((state) => state.restoreLastDeleted);
@@ -314,18 +312,6 @@ export function App(): ReactElement {
 
   const selected = entries.find((entry) => entry.id === selectedId) ?? null;
 
-  /**
-   * Тап по настроению: если запись открыта — это её настроение (иначе выбор
-   * оставался невидимым и плодил пустые копии), если нет — создаём запись (US-3).
-   */
-  const handleQuickMood = (mood: Mood | null): void => {
-    if (selected !== null) {
-      void saveEntry(selected.id, { mood });
-      return;
-    }
-    void createEntry(mood);
-  };
-
   /** Сохраняет согласие на ML и запоминает его в сторе (TFD-2.3). */
   const persistConsent = (value: MlConsent): void => {
     setConsent(value);
@@ -340,7 +326,7 @@ export function App(): ReactElement {
   };
 
   const handleClose = (): void => {
-    select(null);
+    void closeEditor();
     requestAnimationFrame(() => {
       if (scrollRoot !== null && typeof scrollRoot.scrollTo === 'function') {
         scrollRoot.scrollTo({ top: savedScroll.current });
@@ -431,8 +417,12 @@ export function App(): ReactElement {
               aria-selected={view === 'diary' && screen === 'editor'}
               aria-controls="panel-diary"
               onClick={() => {
-                setView('diary');
-                setScreen('editor');
+                if (selected === null) {
+                  void openCreate();
+                } else {
+                  setView('diary');
+                  setScreen('editor');
+                }
               }}
             >
               {selected === null ? (
@@ -601,7 +591,9 @@ export function App(): ReactElement {
                 selectedId={selectedId}
                 filter={filter}
                 onFilterChange={setFilter}
-                onCreate={openCreate}
+                onCreate={() => {
+                  void openCreate();
+                }}
                 onSelect={handleSelect}
                 scrollRoot={scrollRoot}
                 listRef={setScrollRoot}
@@ -612,33 +604,7 @@ export function App(): ReactElement {
 
               <div className="shell__editor">
                 {selected === null ? (
-                  <>
-                    {/* Возврат из экрана создания в список — только на мобильном
-                    каркасе (на десктопе обе панели видны, `screen` их не прячет). */}
-                    <div className="create-back">
-                      <button
-                        type="button"
-                        className="link"
-                        onClick={() => {
-                          select(null);
-                        }}
-                      >
-                        ← К списку
-                      </button>
-                    </div>
-                    {/* Настроение — первый шаг создания: отсюда запись появляется
-                    одним касанием (US-3). Блок живёт у редактора, а не в списке. */}
-                    <div className="quick">
-                      <p className="quick__label">Отметить настроение одним касанием</p>
-                      <MoodPicker value={null} onChange={handleQuickMood} />
-                      <p className="quick__hint">
-                        Записи хранятся на этом устройстве и никуда не отправляются.
-                      </p>
-                    </div>
-                    <p className="empty empty--desktop">
-                      Выберите запись слева или создайте новую.
-                    </p>
-                  </>
+                  <p className="empty">Создайте запись — она откроется в редакторе.</p>
                 ) : (
                   <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
                     <EntryEditor
@@ -651,6 +617,9 @@ export function App(): ReactElement {
                         void saveEntry(selected.id, patch);
                       }}
                       onClose={handleClose}
+                      onNew={() => {
+                        void openCreate();
+                      }}
                       onDelete={() => {
                         void removeEntry(selected.id);
                       }}
