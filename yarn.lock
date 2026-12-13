@@ -2189,6 +2189,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@sqlite.org/sqlite-wasm@npm:3.55.0-build1":
+  version: 3.55.0-build1
+  resolution: "@sqlite.org/sqlite-wasm@npm:3.55.0-build1"
+  checksum: 10c0/d39a215f6bb4f678dcb9f8c432c739d6d4e76ae31d648212824596a5aff0016b50cd9a63bd5ea850514764d15e70a075b5a33ea56142a2623cbbde22630090a5
+  languageName: node
+  linkType: hard
+
 "@testing-library/dom@npm:^10.4.2":
   version: 10.4.2
   resolution: "@testing-library/dom@npm:10.4.2"
@@ -4192,6 +4199,13 @@ __metadata:
   dependencies:
     has-symbols: "npm:^1.0.3"
   checksum: 10c0/a8b166462192bafe3d9b6e420a1d581d93dd867adb61be223a17a8d6dad147aa77a8be32c961bb2f27b3ef893cae8d36f564ab651f5e9b7938ae86f74027c48c
+  languageName: node
+  linkType: hard
+
+"hash-wasm@npm:4.13.0":
+  version: 4.13.0
+  resolution: "hash-wasm@npm:4.13.0"
+  checksum: 10c0/9dd3e8a360b4c333b5d59bf54d592c496a79b6d7ce25092d5509917e739dd1391fe3a92a22834828c69e87e5e97b4b7dad84e81378a80e92d1ae438d620ad305
   languageName: node
   linkType: hard
 
@@ -6402,6 +6416,7 @@ __metadata:
     "@fontsource/roboto": "npm:5.3.0"
     "@huggingface/transformers": "npm:^4.3.2"
     "@playwright/test": "npm:^1.65.2"
+    "@sqlite.org/sqlite-wasm": "npm:3.55.0-build1"
     "@testing-library/dom": "npm:^10.4.2"
     "@testing-library/jest-dom": "npm:^8.0.0"
     "@testing-library/react": "npm:^16.3.3"
@@ -6422,6 +6437,7 @@ __metadata:
     eslint-plugin-react-refresh: "npm:^0.5.8"
     fake-indexeddb: "npm:6.2.9"
     globals: "npm:^17.15.0"
+    hash-wasm: "npm:4.13.0"
     husky: "npm:^9.1.7"
     idb: "npm:8.0.4"
     jsdom: "npm:^31.0.1"

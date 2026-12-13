@@ -14,7 +14,7 @@ GITLEAKS ?= gitleaks
 .PHONY: help node-check install dev build preview lint lint-critical lint-fix \
         format format-check type-check test test-coverage e2e check ci-critical \
         secrets-scan assets-check bundle-check styles-check golden-check privacy-check pwa-check \
-        metrics metrics-check bench-airflow bench-airflow-trigger bench-airflow-down clean
+        metrics metrics-check bench-airflow bench-airflow-trigger bench-airflow-down storage-bench kdf-bench clean
 
 help: ## Список целей
 	@printf "\n\033[1mthefeelingsdiary\033[0m — локальный дневник чувств\n\n"
@@ -117,3 +117,10 @@ metrics: ## Пересчитать docs/METRICS.md по корпусу (CORPUS=<
 
 metrics-check: ## Детерминизм метрик и docs/METRICS.md (TFD-1.15)
 	node scripts/metrics.mjs --check
+
+storage-bench: ## Бенч хранилища: IndexedDB vs sqlite-wasm (TFD-3.8)
+	BENCH_WRITE=1 node scripts/storage_bench.mjs
+	yarn playwright test --config playwright.bench.config.ts benchmarks/browser/idb-bench.spec.ts --reporter=line
+
+kdf-bench: ## Бенч KDF: PBKDF2 vs Argon2id (TFD-3.7)
+	BENCH_WRITE=1 node scripts/kdf_bench.mjs

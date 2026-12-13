@@ -12,6 +12,16 @@
 
 Обе дорожки используют один и тот же порог и формат метрик (`src/ml/bench.ts`).
 
+## Хранилище (TFD-3.8)
+
+Сравнение IndexedDB + in-memory поиск против sqlite-wasm (кандидат для 3.9):
+
+- `scripts/storage_bench.mjs` — sqlite-wasm (node build) + in-memory поиск;
+- `benchmarks/browser/idb-bench.spec.ts` — реальный IndexedDB в Chromium.
+
+Обе команды вместе: `make storage-bench`. Числа и решение — `docs/METRICS.md`
+(раздел «Хранилище: IndexedDB vs sqlite-wasm»).
+
 ## Airflow-трек (TFD-2.5.4)
 
 Воспроизводимый прогон под оркестратором Airflow + MLflow (локальный стек,
@@ -29,3 +39,5 @@ ShortCircuit-гейты (пропускаются, если нет CUDA/Node). �
 `bench-results/*.json`, прогон логируется в MLflow
 (`MLFLOW_TRACKING_URI=http://localhost:5002`, эксперимент `thefeelingsdiary-bench`).
 UI Airflow — `http://localhost:8090` (admin / admin по умолчанию).
+
+- `scripts/kdf_bench.mjs` — KDF: PBKDF2 (WebCrypto) vs Argon2id (hash-wasm), `make kdf-bench`; числа и решение — `docs/METRICS.md` (раздел «KDF»).
