@@ -117,22 +117,29 @@ describe('App', () => {
     expect(tg).toHaveTextContent('@maxbogus');
   });
 
-  it('даёт сохранить копию дневника из шапки (US-6, TFD-1.8a)', async () => {
+  it('даёт сохранить копию дневника на табе «Данные» (US-6, TFD-1.8a)', async () => {
+    const user = userEvent.setup();
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    await user.click(screen.getByRole('tab', { name: 'Данные' }));
 
     expect(screen.getByRole('button', { name: /Сохранить копию/ })).toBeVisible();
   });
 
-  it('показывает действия бэкапа: Markdown, печать PDF, экспорт и импорт JSON (TFD-1.8)', async () => {
+  it('показывает действия бэкапа на табе «Данные» (TFD-1.8)', async () => {
+    const user = userEvent.setup();
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
+    await user.click(screen.getByRole('tab', { name: 'Данные' }));
+
+    expect(screen.getByText('Дневник хранится на этом устройстве')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Скачать Markdown' })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Печать в PDF' })).toBeVisible();
     expect(screen.getByRole('button', { name: /Сохранить копию/ })).toBeVisible();
     expect(screen.getByRole('button', { name: 'Импорт JSON' })).toBeVisible();
-    // Вход на экран миграции — только авто-появлением на старте: кнопки в шапке нет.
+    // Вход на экран миграции — только авто-появлением на старте: кнопки нет.
     expect(screen.queryByRole('button', { name: 'Импорт старого дневника' })).toBeNull();
   });
 
@@ -189,11 +196,6 @@ describe('App', () => {
     const add = within(list).getByRole('button', { name: 'Создать запись' });
     expect(add).toHaveClass('list__add');
     expect(document.querySelector('.fab')).toBeNull();
-
-    // Действия бэкапа остаются в шапке (TFD-1.38).
-    const bar = document.querySelector<HTMLElement>('.app-bar');
-    expect(bar).not.toBeNull();
-    expect(within(bar!).getByRole('button', { name: /Сохранить копию/ })).toBeVisible();
   });
 
   it('чип фильтра не создаёт запись, а включает фильтр (TFD-1.31)', async () => {
@@ -213,7 +215,7 @@ describe('App', () => {
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
     expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'list');
-    expect(document.querySelector('.shell__body')).toHaveAttribute('data-layout', 'split');
+    expect(document.querySelector('.shell__body')).toHaveAttribute('data-layout', 'single');
 
     await user.click(screen.getByRole('button', { name: 'Хорошо' }));
     await screen.findByText('Без названия');
@@ -284,5 +286,54 @@ describe('App', () => {
 
     expect(useDiary.getState().view).toBe('diary');
     expect(document.querySelector('.shell__body')).not.toBeNull();
+  });
+
+  it('переносит ML-настройки в отдельный таб «Настройки» (TFD-2.14)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    // На вкладке «Дневник» ML-панелей нет — они живут в «Настройках».
+    expect(screen.queryByRole('region', { name: 'Анализ на устройстве' })).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Настройки анализа' })).toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: 'Настройки' }));
+
+    expect(useDiary.getState().view).toBe('settings');
+    expect(screen.getByRole('tab', { name: 'Настройки' })).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByRole('region', { name: 'Анализ на устройстве' })).toBeVisible();
+    expect(screen.getByRole('region', { name: 'Настройки анализа' })).toBeVisible();
+    expect(screen.getByText(/Ступень:/)).toBeVisible();
+
+    await user.click(screen.getByRole('tab', { name: 'Дневник' }));
+
+    expect(useDiary.getState().view).toBe('diary');
+    expect(screen.getByRole('region', { name: 'Записи' })).toBeVisible();
+  });
+
+  it('таб записи: «Новая запись» без выбора, дата и время — с выбранной (TFD-2.15)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    // По умолчанию список открыт на полный экран: активен «Дневник».
+    expect(screen.getByRole('tab', { name: 'Дневник' })).toHaveAttribute('aria-selected', 'true');
+    const body = document.querySelector('.shell__body');
+    expect(body).toHaveAttribute('data-layout', 'single');
+    expect(body).toHaveAttribute('data-screen', 'list');
+
+    // Таб записи без выбора называется «Новая запись» и открывает пикер.
+    await user.click(screen.getByRole('tab', { name: 'Новая запись' }));
+    expect(useDiary.getState().screen).toBe('editor');
+    expect(document.querySelector('.shell__body')).toHaveAttribute('data-screen', 'editor');
+
+    await user.click(screen.getByRole('button', { name: 'Хорошо' }));
+    await screen.findByRole('region', { name: 'Редактор записи' });
+
+    // С выбранной записью таб показывает её дату и время.
+    const entryTab = screen.getByRole('tab', { name: /^Запись/ });
+    expect(entryTab).toHaveAttribute('aria-selected', 'true');
+    expect(entryTab).toHaveTextContent(/\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/);
+    expect(useDiary.getState().selectedId).not.toBeNull();
   });
 });

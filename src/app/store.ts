@@ -44,11 +44,12 @@ export interface DiaryState {
    */
   readonly screen: 'list' | 'editor';
   /**
-   * Верхнеуровневый раздел (TFD-2.13): `diary` — лента + редактор, `insights` —
-   * отдельный таб с анализом настроения по месяцам/годам. Ортогонален `screen`
-   * (мобильный list↔editor), поэтому живёт отдельным полем, а не в объединении.
+   * Верхнеуровневый раздел (TFD-2.13/2.14/2.17): `diary` — лента + редактор,
+   * `insights` — анализ настроения по месяцам/годам, `settings` — ML-настройки,
+   * `data` — хранение и копия дневника (импорт/экспорт/печать). Ортогонален
+   * `screen` (мобильный list↔editor), поэтому живёт отдельным полем.
    */
-  readonly view: 'diary' | 'insights';
+  readonly view: 'diary' | 'insights' | 'settings' | 'data';
 
   // Свойства-функции, а не методы: иначе strictTypeChecked ругается на
   // unbound-method при передаче `store.init` в эффект.
@@ -57,7 +58,9 @@ export interface DiaryState {
   readonly select: (id: string | null) => void;
   readonly openCreate: () => void;
   readonly setFilter: (filter: EntryFilter) => void;
-  readonly setView: (view: 'diary' | 'insights') => void;
+  readonly setView: (view: 'diary' | 'insights' | 'settings' | 'data') => void;
+  /** Полноэкранный экран внутри «Дневника»: список или запись (TFD-2.15). */
+  readonly setScreen: (screen: 'list' | 'editor') => void;
   readonly createEntry: (mood: Mood | null) => Promise<string | null>;
   readonly saveEntry: (id: string, patch: EntryPatch) => Promise<void>;
   readonly removeEntry: (id: string) => Promise<void>;
@@ -107,13 +110,14 @@ export const useDiary = create<DiaryState>()((set, get) => ({
   },
 
   select(id) {
-    set({ selectedId: id, screen: id === null ? 'list' : 'editor' });
+    // Открыть запись → полноэкранный экран редактора (TFD-2.15); `null` — к списку.
+    set({ selectedId: id, screen: id === null ? 'list' : 'editor', view: 'diary' });
   },
 
   openCreate() {
     // Пустой экран редактора: пикер настроения — первый шаг (US-3), но запись
     // появляется только по тапу по настроению, а не от самой кнопки (TFD-1.40).
-    set({ selectedId: null, screen: 'editor' });
+    set({ selectedId: null, screen: 'editor', view: 'diary' });
   },
 
   setFilter(filter) {
@@ -122,6 +126,10 @@ export const useDiary = create<DiaryState>()((set, get) => ({
 
   setView(view) {
     set({ view });
+  },
+
+  setScreen(screen) {
+    set({ screen });
   },
 
   async createEntry(mood) {
@@ -134,6 +142,7 @@ export const useDiary = create<DiaryState>()((set, get) => ({
         entries: [entry, ...state.entries],
         selectedId: entry.id,
         screen: 'editor',
+        view: 'diary',
         error: null,
       }));
       return entry.id;
@@ -197,6 +206,7 @@ export const useDiary = create<DiaryState>()((set, get) => ({
         lastDeleted: null,
         selectedId: restored.id,
         screen: 'editor',
+        view: 'diary',
         error: null,
       }));
       return restored.id;

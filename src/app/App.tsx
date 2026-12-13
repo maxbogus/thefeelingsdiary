@@ -6,6 +6,7 @@ import alphaFunctionLogo from '@/app/assets/alpha-function-logo.svg';
 import githubLogo from '@/app/assets/github-logo.svg';
 import vkLogo from '@/app/assets/vk-logo.svg';
 import { EntryList } from '@/features/list/EntryList';
+import { formatDateTime } from '@/features/list/entry-format';
 import { MigrationScreen } from '@/features/migration/MigrationScreen';
 import {
   isForeignOrigin,
@@ -73,6 +74,7 @@ export function App(): ReactElement {
   const screen = useDiary((state) => state.screen);
   const view = useDiary((state) => state.view);
   const setView = useDiary((state) => state.setView);
+  const setScreen = useDiary((state) => state.setScreen);
   const init = useDiary((state) => state.init);
   const refresh = useDiary((state) => state.refresh);
   const select = useDiary((state) => state.select);
@@ -384,67 +386,10 @@ export function App(): ReactElement {
 
   return (
     <div className="app">
-      {/* Шапка: бренд + статус хранения и действия бэкапа (перенесены из футера),
-          без кнопки «+». Создание записи живёт кнопкой в списке (см. EntryList). */}
+      {/* Шапка — только бренд: статус хранения и действия бэкапа переехали в
+          таб «Данные» (TFD-2.17). */}
       <header className="app-bar">
         <h1 className="app-bar__brand">Feelings diary</h1>
-        <p
-          className="app-bar__status"
-          title={persisted === true ? 'Защищён от автоматической очистки' : undefined}
-        >
-          Дневник хранится на этом устройстве
-        </p>
-        <div className="app-bar__actions">
-          {/* Ссылка на старую версию — только в прод-сборке: на localhost/в dev
-              она бы вела на живой прод, а не на локальный дневник (TFD-1.8). */}
-          {import.meta.env.PROD ? (
-            <a
-              className="link app-bar__action"
-              href={LEGACY_BACKUP_URL}
-              title="Открыть старую версию, чтобы забрать старые записи"
-              target="_blank"
-              rel="noopener noreferrer"
-            >
-              Старая версия
-            </a>
-          ) : null}
-          <button
-            type="button"
-            className="link app-bar__action"
-            title="Импортировать копию дневника из JSON"
-            onClick={() => {
-              fileInputRef.current?.click();
-            }}
-          >
-            Импорт JSON
-          </button>
-          <button type="button" className="link app-bar__action" onClick={handleExportMarkdown}>
-            Скачать Markdown
-          </button>
-          <button type="button" className="link app-bar__action" onClick={handlePrint}>
-            Печать в PDF
-          </button>
-          <button
-            type="button"
-            className="link app-bar__action"
-            title="Сохранить копию дневника в JSON"
-            onClick={() => {
-              downloadDiaryJson(entries);
-            }}
-          >
-            Сохранить копию{estimate?.usage == null ? '' : ` (${formatBytes(estimate.usage)})`}
-          </button>
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="application/json,.json"
-            hidden
-            onChange={(event) => {
-              void handleImportFile(event.target.files?.[0]);
-              event.target.value = '';
-            }}
-          />
-        </div>
       </header>
 
       <main className="shell">
@@ -467,13 +412,36 @@ export function App(): ReactElement {
               role="tab"
               id="tab-diary"
               className="tabs__tab"
-              aria-selected={view === 'diary'}
+              aria-selected={view === 'diary' && screen === 'list'}
               aria-controls="panel-diary"
               onClick={() => {
                 setView('diary');
+                setScreen('list');
               }}
             >
               Дневник
+            </button>
+            {/* Таб записи (TFD-2.15): без выбора — «Новая запись» (пикер), со
+                выбором — «Запись» с датой и временем. Открывается на весь экран. */}
+            <button
+              type="button"
+              role="tab"
+              id="tab-entry"
+              className="tabs__tab"
+              aria-selected={view === 'diary' && screen === 'editor'}
+              aria-controls="panel-diary"
+              onClick={() => {
+                setView('diary');
+                setScreen('editor');
+              }}
+            >
+              {selected === null ? (
+                'Новая запись'
+              ) : (
+                <>
+                  Запись <span className="tabs__date">{formatDateTime(selected.createdAt)}</span>
+                </>
+              )}
             </button>
             <button
               type="button"
@@ -488,6 +456,32 @@ export function App(): ReactElement {
             >
               Анализ
             </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-data"
+              className="tabs__tab"
+              aria-selected={view === 'data'}
+              aria-controls="panel-data"
+              onClick={() => {
+                setView('data');
+              }}
+            >
+              Данные
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-settings"
+              className="tabs__tab"
+              aria-selected={view === 'settings'}
+              aria-controls="panel-settings"
+              onClick={() => {
+                setView('settings');
+              }}
+            >
+              Настройки
+            </button>
           </nav>
 
           {view === 'insights' ? (
@@ -499,13 +493,107 @@ export function App(): ReactElement {
             >
               <InsightsPanel entries={entries} />
             </div>
+          ) : view === 'settings' ? (
+            <div
+              id="panel-settings"
+              role="tabpanel"
+              aria-labelledby="tab-settings"
+              className="settings"
+            >
+              <MlPanel
+                consent={consent}
+                sizeLabel={PACK_SIZE_LABEL}
+                runtimeLabel={ORT_RUNTIME_LABEL}
+                onAllow={() => {
+                  persistConsent('granted');
+                }}
+                onRefuse={() => {
+                  persistConsent('refused');
+                }}
+                onDisable={() => {
+                  persistConsent('disabled');
+                }}
+              />
+              <MlSettingsPanel
+                settings={settings}
+                mlState={mlState}
+                onChange={handleSettingsChange}
+                onResetCache={handleResetCache}
+              />
+            </div>
+          ) : view === 'data' ? (
+            <div id="panel-data" role="tabpanel" aria-labelledby="tab-data" className="data">
+              <section className="ml-panel" aria-label="Данные дневника">
+                <p className="ml-panel__title">Данные дневника</p>
+                <p
+                  className="ml-panel__text"
+                  title={persisted === true ? 'Защищён от автоматической очистки' : undefined}
+                >
+                  Дневник хранится на этом устройстве
+                </p>
+                <div className="ml-panel__actions">
+                  <button
+                    type="button"
+                    className="link"
+                    title="Импортировать копию дневника из JSON"
+                    onClick={() => {
+                      fileInputRef.current?.click();
+                    }}
+                  >
+                    Импорт JSON
+                  </button>
+                  <button type="button" className="link" onClick={handleExportMarkdown}>
+                    Скачать Markdown
+                  </button>
+                  <button type="button" className="link" onClick={handlePrint}>
+                    Печать в PDF
+                  </button>
+                  <button
+                    type="button"
+                    className="link"
+                    title="Сохранить копию дневника в JSON"
+                    onClick={() => {
+                      downloadDiaryJson(entries);
+                    }}
+                  >
+                    Сохранить копию
+                    {estimate?.usage == null ? '' : ` (${formatBytes(estimate.usage)})`}
+                  </button>
+                </div>
+                {/* Ссылка на старую версию — только в прод-сборке: на localhost/в
+                    dev она бы вела на живой прод, а не на локальный дневник. */}
+                {import.meta.env.PROD ? (
+                  <p className="ml-panel__text">
+                    <a
+                      className="link"
+                      href={LEGACY_BACKUP_URL}
+                      title="Открыть старую версию, чтобы забрать старые записи"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      Старая версия
+                    </a>
+                  </p>
+                ) : null}
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="application/json,.json"
+                  hidden
+                  onChange={(event) => {
+                    void handleImportFile(event.target.files?.[0]);
+                    event.target.value = '';
+                  }}
+                />
+              </section>
+            </div>
           ) : (
             <div
               id="panel-diary"
               role="tabpanel"
-              aria-labelledby="tab-diary"
+              aria-labelledby={screen === 'editor' ? 'tab-entry' : 'tab-diary'}
               className="shell__body"
-              data-layout="split"
+              data-layout="single"
               data-screen={screen}
             >
               <EntryList
@@ -547,26 +635,6 @@ export function App(): ReactElement {
                         Записи хранятся на этом устройстве и никуда не отправляются.
                       </p>
                     </div>
-                    <MlPanel
-                      consent={consent}
-                      sizeLabel={PACK_SIZE_LABEL}
-                      runtimeLabel={ORT_RUNTIME_LABEL}
-                      onAllow={() => {
-                        persistConsent('granted');
-                      }}
-                      onRefuse={() => {
-                        persistConsent('refused');
-                      }}
-                      onDisable={() => {
-                        persistConsent('disabled');
-                      }}
-                    />
-                    <MlSettingsPanel
-                      settings={settings}
-                      mlState={mlState}
-                      onChange={handleSettingsChange}
-                      onResetCache={handleResetCache}
-                    />
                     <p className="empty empty--desktop">
                       Выберите запись слева или создайте новую.
                     </p>

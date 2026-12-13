@@ -136,6 +136,7 @@
    каркаса, не трогая мобильный list↔editor (`data-screen`). */
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--space-2);
   padding: 0 var(--space-1);
 }
@@ -156,8 +157,19 @@
   font-weight: 700;
 }
 
-/* Панель анализа (TFD-2.13): своя прокрутка внутри каркаса, как у ленты. */
-.insights {
+/* Дата и время выбранной записи в табе «Запись» (TFD-2.15). */
+.tabs__date {
+  margin-left: 2px;
+  font: var(--type-date);
+  font-weight: 400;
+  color: var(--color-text-muted);
+}
+
+/* Панели анализа (TFD-2.13), настроек (TFD-2.14) и данных (TFD-2.17): своя
+   прокрутка внутри каркаса, как у ленты. */
+.insights,
+.settings,
+.data {
   flex: 1 1 auto;
   min-height: 0;
   overflow: auto;
@@ -592,6 +604,52 @@
   padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-sm);
   background: var(--color-surface);
+}
+
+/* Свёрнутый фильтр (TFD-2.16): видна только строка-заголовок с переключателем и
+   счётчиком, тело раскрывается кликом. Так фильтр не отнимает высоту у ленты. */
+.filters__head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.filters__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--color-text);
+  font: var(--type-button);
+  cursor: pointer;
+}
+
+.filters__toggle-label {
+  font-weight: 700;
+}
+
+.filters__chevron {
+  color: var(--color-text-muted);
+}
+
+.filters__flag {
+  padding: 1px 6px;
+  border: 1px solid var(--color-border);
+  border-radius: 999px;
+  font: var(--type-date);
+  color: var(--color-text-muted);
+}
+
+.filters__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.filters--collapsed .filters__body {
+  display: none;
 }
 
 .filters__row {
@@ -1198,7 +1256,9 @@
   .editor,
   .editor__content,
   .prose,
-  .insights {
+  .insights,
+  .settings,
+  .data {
     display: block;
     height: auto;
     max-width: none;

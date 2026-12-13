@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { useState, type ReactElement } from 'react';
 import {
   EMPTY_FILTER,
   isFilterActive,
@@ -34,65 +34,90 @@ export interface ListFiltersProps {
 }
 
 export function ListFilters({ filter, onChange, shown, total }: ListFiltersProps): ReactElement {
+  // Свёрнут по умолчанию (TFD-2.16): фильтр не отнимает высоту у ленты, пока
+  // пользователь сам его не раскроет. Состояние живёт только в сессии.
+  const [open, setOpen] = useState(false);
+  const active = isFilterActive(filter);
+
   const toggleMood = (value: MoodFilter): void => {
-    const active = filter.moods.includes(value);
-    const moods = active ? filter.moods.filter((mood) => mood !== value) : [...filter.moods, value];
+    const already = filter.moods.includes(value);
+    const moods = already
+      ? filter.moods.filter((mood) => mood !== value)
+      : [...filter.moods, value];
     onChange({ ...filter, moods });
   };
 
-  return (
-    <section className="filters" aria-label="Фильтры">
-      <div className="filters__row" role="group" aria-label="Фильтр по настроению">
-        {MOOD_FILTERS.map(({ value, label }) => (
-          <button
-            key={value}
-            type="button"
-            className={`chip chip--${value}`}
-            aria-label={`Фильтр: ${label}`}
-            aria-pressed={filter.moods.includes(value)}
-            onClick={() => {
-              toggleMood(value);
-            }}
-          >
-            <span className="chip__dot" aria-hidden="true" />
-            {label}
-          </button>
-        ))}
-      </div>
+  const countLabel =
+    shown < total ? `Показано ${String(shown)} из ${String(total)}` : `Записей: ${String(total)}`;
 
-      <div className="filters__row">
-        <select
-          className="filters__period"
-          aria-label="Период"
-          value={filter.period}
-          onChange={(event) => {
-            onChange({ ...filter, period: event.target.value as PeriodFilter });
+  return (
+    <section className={`filters${open ? '' : ' filters--collapsed'}`} aria-label="Фильтры">
+      <div className="filters__head">
+        <button
+          type="button"
+          className="filters__toggle"
+          aria-expanded={open}
+          aria-controls="filters-body"
+          onClick={() => {
+            setOpen((value) => !value);
           }}
         >
-          {PERIODS.map((period) => (
-            <option key={period} value={period}>
-              {PERIOD_LABELS[period]}
-            </option>
-          ))}
-        </select>
+          <span className="filters__toggle-label">Фильтры</span>
+          <span className="filters__chevron" aria-hidden="true">
+            {open ? '▴' : '▾'}
+          </span>
+        </button>
+        {active ? <span className="filters__flag">фильтр</span> : null}
+        <p className="filters__count">{countLabel}</p>
+      </div>
 
-        {isFilterActive(filter) ? (
-          <button
-            type="button"
-            className="link"
-            onClick={() => {
-              onChange(EMPTY_FILTER);
+      <div className="filters__body" id="filters-body">
+        <div className="filters__row" role="group" aria-label="Фильтр по настроению">
+          {MOOD_FILTERS.map(({ value, label }) => (
+            <button
+              key={value}
+              type="button"
+              className={`chip chip--${value}`}
+              aria-label={`Фильтр: ${label}`}
+              aria-pressed={filter.moods.includes(value)}
+              onClick={() => {
+                toggleMood(value);
+              }}
+            >
+              <span className="chip__dot" aria-hidden="true" />
+              {label}
+            </button>
+          ))}
+        </div>
+
+        <div className="filters__row">
+          <select
+            className="filters__period"
+            aria-label="Период"
+            value={filter.period}
+            onChange={(event) => {
+              onChange({ ...filter, period: event.target.value as PeriodFilter });
             }}
           >
-            Сбросить
-          </button>
-        ) : null}
+            {PERIODS.map((period) => (
+              <option key={period} value={period}>
+                {PERIOD_LABELS[period]}
+              </option>
+            ))}
+          </select>
 
-        <p className="filters__count">
-          {shown < total
-            ? `Показано ${String(shown)} из ${String(total)}`
-            : `Записей: ${String(total)}`}
-        </p>
+          {active ? (
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                onChange(EMPTY_FILTER);
+              }}
+            >
+              Сбросить
+            </button>
+          ) : null}
+        </div>
       </div>
     </section>
   );

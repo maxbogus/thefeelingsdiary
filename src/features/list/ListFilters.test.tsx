@@ -89,4 +89,25 @@ describe('ListFilters', () => {
 
     expect(screen.getByText('Показано 50 из 137')).toBeVisible();
   });
+
+  it('по умолчанию свёрнут и раскрывается по «Фильтры» (TFD-2.16)', async () => {
+    const user = userEvent.setup();
+    renderFilters();
+
+    const toggle = screen.getByRole('button', { name: /Фильтры/ });
+    expect(toggle).toHaveAttribute('aria-expanded', 'false');
+
+    await user.click(toggle);
+
+    expect(screen.getByRole('button', { name: /Фильтры/ })).toHaveAttribute(
+      'aria-expanded',
+      'true',
+    );
+  });
+
+  it('помечает активный фильтр бейджем «фильтр»', () => {
+    renderFilters({ filter: { moods: ['good'], period: 'all' } });
+
+    expect(screen.getByText('фильтр')).toBeVisible();
+  });
 });

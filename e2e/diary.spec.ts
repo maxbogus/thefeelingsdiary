@@ -15,6 +15,8 @@ async function openDiary(page: Page): Promise<void> {
 test('создаёт, редактирует и переживает reload (CRUD)', async ({ page }) => {
   await openDiary(page);
 
+  // Список открыт на полный экран; создание стартует из таба «Новая запись».
+  await page.getByRole('tab', { name: 'Новая запись' }).click();
   await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
   const editor = page.getByRole('region', { name: 'Редактор записи' });
   await expect(editor).toBeVisible();
@@ -33,7 +35,11 @@ test('создаёт, редактирует и переживает reload (CRU
 test('удаляет запись', async ({ page }) => {
   await openDiary(page);
 
+  await page.getByRole('tab', { name: 'Новая запись' }).click();
   await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
+
+  // Карточка живёт в списке — возвращаемся на таб «Дневник», чтобы удалить.
+  await page.getByRole('tab', { name: 'Дневник' }).click();
   await expect(page.locator('.entry')).toHaveCount(1);
 
   await page
@@ -47,6 +53,7 @@ test('удаляет запись', async ({ page }) => {
 test('поиск находит запись по слову из тела', async ({ page }) => {
   await openDiary(page);
 
+  await page.getByRole('tab', { name: 'Новая запись' }).click();
   await page.getByRole('button', { name: 'Без настроения', exact: true }).first().click();
   const editor = page.getByRole('region', { name: 'Редактор записи' });
   await editor.getByRole('textbox', { name: 'Заголовок записи' }).fill('Кошка');
@@ -54,6 +61,8 @@ test('поиск находит запись по слову из тела', asy
   await page.keyboard.type('мурлычет под окном');
   await expect(editor.getByRole('status')).toContainText('Сохранено');
 
+  // Поиск живёт в списке — переключаемся на таб «Дневник».
+  await page.getByRole('tab', { name: 'Дневник' }).click();
   const list = page.getByRole('region', { name: 'Записи' });
   await list.getByRole('searchbox', { name: 'Поиск по записям' }).fill('мурлычет');
   await expect(list.getByText('Найдено: 1')).toBeVisible();
