@@ -16,6 +16,15 @@ export interface MonthGroup {
   readonly entries: readonly Entry[];
 }
 
+/** Группа записей одного года (TFD-2.13). */
+export interface YearGroup {
+  /** Ключ сортировки: `2026`. */
+  readonly key: string;
+  /** Подпись: `2026`. */
+  readonly label: string;
+  readonly entries: readonly Entry[];
+}
+
 /** Группа записей одного дня внутри месяца (TFD-1.23). */
 export interface DayGroup {
   /** Ключ сортировки: `2026-12-07`. */
@@ -65,6 +74,16 @@ export function monthLabel(date: Date): string {
   return `${name} ${String(date.getFullYear())}`.trim();
 }
 
+/** Ключ года по локальной дате: `2026`. */
+export function yearKey(date: Date): string {
+  return String(date.getFullYear());
+}
+
+/** Подпись года: `2026`. */
+export function yearLabel(date: Date): string {
+  return yearKey(date);
+}
+
 /**
  * Группирует записи по месяцам, сохраняя порядок входа (новые сверху).
  * Некорректная дата не выбрасывает запись — она попадает в группу «Без даты».
@@ -90,6 +109,42 @@ export function groupByMonth(entries: readonly Entry[]): MonthGroup[] {
 
   // «Без даты» — всегда последняя группа. Иначе повреждённая запись оказывалась
   // в середине хронологии и разрывала месячные полосы.
+  const unknownIndex = ordered.findIndex(([key]) => key === 'unknown');
+  if (unknownIndex !== -1 && unknownIndex !== ordered.length - 1) {
+    const [unknown] = ordered.splice(unknownIndex, 1);
+    if (unknown !== undefined) ordered.push(unknown);
+  }
+
+  return ordered.map(([key, group]) => ({
+    key,
+    label: group.label,
+    entries: group.entries,
+  }));
+}
+
+/**
+ * Группирует записи по годам (TFD-2.13), сохраняя порядок входа (новые сверху).
+ * Некорректная дата не выбрасывает запись — она попадает в группу «Без даты»,
+ * которая, как и в `groupByMonth`, всегда последняя.
+ */
+export function groupByYear(entries: readonly Entry[]): YearGroup[] {
+  const groups = new Map<string, { label: string; entries: Entry[] }>();
+
+  for (const entry of entries) {
+    const createdAt = new Date(entry.createdAt);
+    const valid = !Number.isNaN(createdAt.getTime());
+    const key = valid ? yearKey(createdAt) : 'unknown';
+    const label = valid ? yearLabel(createdAt) : 'Без даты';
+
+    const group = groups.get(key);
+    if (group === undefined) {
+      groups.set(key, { label, entries: [entry] });
+    } else {
+      group.entries.push(entry);
+    }
+  }
+
+  const ordered = [...groups.entries()];
   const unknownIndex = ordered.findIndex(([key]) => key === 'unknown');
   if (unknownIndex !== -1 && unknownIndex !== ordered.length - 1) {
     const [unknown] = ordered.splice(unknownIndex, 1);

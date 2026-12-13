@@ -426,3 +426,25 @@ TaskHub; API-пример — `~/Repositories/lawcopilot`.
   «Хорошо»). `make check` на Node 24.22.0 — 42 файла / 320 тестов, lint/
   type-check/build ок, бюджет 109.7/150 КиБ, styles/privacy/PWA/metrics ок.
 
+## Итерация: настроение месяца/года и таб «Анализ» (2026-12-13, TFD-2.13)
+
+- `entities/entry/group.ts`: добавлены `yearKey`/`yearLabel` и `groupByYear`
+  (зеркало `groupByMonth`: локальная дата, «Без даты» — последней группой).
+- `features/insights/aggregate.ts`: чистое ядро — `moodCounts` (вынесен из
+  `digest.ts`, один источник правды), `dominantMood` (доминирующее настроение;
+  `null` игнорируется, ничья → `good > normal > terrible`, все `null` → `null`),
+  `monthlyMood`/`yearlyMood` → `PeriodMood[]` (`key`, `label`, `mood`, `counts`,
+  `total`).
+- `features/insights/InsightsPanel.tsx`: таб с итогом по годам и месяцам;
+  цветная точка настроения через токены, счётчики по состояниям, пустое
+  состояние. Агрегаты считаются в `useMemo`, без сети и ML.
+- `app/store.ts`: `view: 'diary' | 'insights'` + `setView` (ортогонально
+  мобильному `screen` list↔editor). `app/App.tsx`: табы «Дневник»/«Анализ»
+  (`role="tablist"`) в шапке каркаса; на вкладке «Анализ» — `InsightsPanel`
+  вместо split-shell, `data-screen` продолжает работать на «Дневнике».
+- CSS: `.tabs`, `.insights*` на существующих токенах; `@media print` скрывает
+  `.tabs` и разворачивает `.insights`. `make styles-check` зелёный.
+- Тесты: `aggregate.test.ts` (9), `InsightsPanel.test.tsx` (3), `group.test.ts`
+  (+4 на `groupByYear`), `App.test.tsx` (+1 на переключение таба). `make check`:
+  53 файла / 406 тестов, type-check/lint/build/budget/styles ок.
+

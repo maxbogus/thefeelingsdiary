@@ -43,6 +43,12 @@ export interface DiaryState {
    * (split) обе панели видны, но `data-screen` всё равно отражает намерение.
    */
   readonly screen: 'list' | 'editor';
+  /**
+   * Верхнеуровневый раздел (TFD-2.13): `diary` — лента + редактор, `insights` —
+   * отдельный таб с анализом настроения по месяцам/годам. Ортогонален `screen`
+   * (мобильный list↔editor), поэтому живёт отдельным полем, а не в объединении.
+   */
+  readonly view: 'diary' | 'insights';
 
   // Свойства-функции, а не методы: иначе strictTypeChecked ругается на
   // unbound-method при передаче `store.init` в эффект.
@@ -51,6 +57,7 @@ export interface DiaryState {
   readonly select: (id: string | null) => void;
   readonly openCreate: () => void;
   readonly setFilter: (filter: EntryFilter) => void;
+  readonly setView: (view: 'diary' | 'insights') => void;
   readonly createEntry: (mood: Mood | null) => Promise<string | null>;
   readonly saveEntry: (id: string, patch: EntryPatch) => Promise<void>;
   readonly removeEntry: (id: string) => Promise<void>;
@@ -75,6 +82,7 @@ export const useDiary = create<DiaryState>()((set, get) => ({
   lastDeleted: null,
   filter: EMPTY_FILTER,
   screen: 'list',
+  view: 'diary',
 
   async init(repo) {
     set({ repo, loading: true, error: null });
@@ -110,6 +118,10 @@ export const useDiary = create<DiaryState>()((set, get) => ({
 
   setFilter(filter) {
     set({ filter });
+  },
+
+  setView(view) {
+    set({ view });
   },
 
   async createEntry(mood) {

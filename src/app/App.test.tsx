@@ -17,6 +17,7 @@ beforeEach(async () => {
     lastDeleted: null,
     filter: EMPTY_FILTER,
     screen: 'list',
+    view: 'diary',
   });
   globalThis.localStorage.clear();
 
@@ -260,5 +261,28 @@ describe('App', () => {
     expect(shellEditor).not.toBeNull();
     expect(within(shellEditor!).getByRole('button', { name: 'Хорошо' })).toBeVisible();
     expect(within(list).queryByRole('button', { name: 'Хорошо' })).toBeNull();
+  });
+
+  it('переключает таб «Анализ» и обратно «Дневник» (TFD-2.13)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    // По умолчанию открыт «Дневник».
+    expect(screen.getByRole('tab', { name: 'Дневник' })).toHaveAttribute('aria-selected', 'true');
+    expect(document.querySelector('.shell__body')).not.toBeNull();
+
+    await user.click(screen.getByRole('tab', { name: 'Анализ' }));
+
+    expect(useDiary.getState().view).toBe('insights');
+    expect(screen.getByRole('tab', { name: 'Анализ' })).toHaveAttribute('aria-selected', 'true');
+    expect(document.querySelector('.shell__body')).toBeNull();
+    expect(document.querySelector('.insights')).not.toBeNull();
+    expect(screen.getByRole('region', { name: 'Анализ настроения' })).toBeVisible();
+
+    await user.click(screen.getByRole('tab', { name: 'Дневник' }));
+
+    expect(useDiary.getState().view).toBe('diary');
+    expect(document.querySelector('.shell__body')).not.toBeNull();
   });
 });

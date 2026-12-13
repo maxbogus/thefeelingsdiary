@@ -132,6 +132,119 @@
   overflow: hidden;
 }
 
+/* Табы «Дневник» / «Анализ» (TFD-2.13): переключают верхнеуровневый раздел
+   каркаса, не трогая мобильный list↔editor (`data-screen`). */
+.tabs {
+  display: flex;
+  gap: var(--space-2);
+  padding: 0 var(--space-1);
+}
+
+.tabs__tab {
+  padding: var(--space-1) var(--space-3);
+  border: 0;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--color-text-muted);
+  font: var(--type-button);
+  cursor: pointer;
+}
+
+.tabs__tab[aria-selected='true'] {
+  border-bottom-color: var(--color-text);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+/* Панель анализа (TFD-2.13): своя прокрутка внутри каркаса, как у ленты. */
+.insights {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.insights__heading {
+  margin: var(--space-2) 0 0;
+  font: var(--type-entry-title);
+  color: var(--color-text);
+}
+
+.insights__list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.insights__row {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+}
+
+.insights__row-main {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.insights__label {
+  font: var(--type-entry-title);
+  color: var(--color-text);
+}
+
+.insights__count {
+  margin-left: auto;
+  font: var(--type-date);
+  color: var(--color-text-faint);
+}
+
+.insights__mood {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: var(--type-button);
+  color: var(--color-text);
+}
+
+.insights__mood--none {
+  color: var(--color-text-muted);
+}
+
+.insights__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-border);
+}
+
+.insights__mood--good .insights__dot {
+  background: var(--color-good);
+}
+
+.insights__mood--normal .insights__dot {
+  background: var(--color-normal);
+}
+
+.insights__mood--terrible .insights__dot {
+  background: var(--color-terrible);
+}
+
+.insights__breakdown {
+  margin: 0;
+  font: var(--type-date);
+  color: var(--color-text-muted);
+}
+
 /* Legacy `.footerContainer`: колонка из двух полос. */
 .app-footer {
   flex: 0 0 auto;
@@ -1084,7 +1197,8 @@
   .list__scroll,
   .editor,
   .editor__content,
-  .prose {
+  .prose,
+  .insights {
     display: block;
     height: auto;
     max-width: none;
@@ -1100,6 +1214,7 @@
   .app-footer,
   .quick,
   .filters,
+  .tabs,
   .list__more {
     display: none;
   }

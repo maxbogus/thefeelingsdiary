@@ -1,4 +1,5 @@
 import type { Entry } from '@/entities/entry/schema';
+import { moodCounts, type MoodCounts } from '@/features/insights/aggregate';
 import { evaluateT0, textTokens } from '@/ml/rules/t0';
 
 /**
@@ -16,13 +17,6 @@ export const DEFAULT_THEME_LIMIT = 5;
 const MIN_THEME_TOKEN = 3;
 /** Порог, ниже которого изменение средней оценки считается «плоским». */
 const TREND_FLAT_EPSILON = 0.05;
-
-export interface MoodCounts {
-  readonly good: number;
-  readonly normal: number;
-  readonly terrible: number;
-  readonly unset: number;
-}
 
 export interface DigestWindow {
   readonly days: number;
@@ -248,15 +242,6 @@ export function entriesInWindow(entries: readonly Entry[], now: Date, days: numb
     return !Number.isNaN(time) && time >= start && time <= end;
   });
 }
-function moodCounts(entries: readonly Entry[]): MoodCounts {
-  const counts = { good: 0, normal: 0, terrible: 0, unset: 0 };
-  for (const entry of entries) {
-    if (entry.mood === null) counts.unset += 1;
-    else counts[entry.mood] += 1;
-  }
-  return counts;
-}
-
 function averageLength(entries: readonly Entry[]): number {
   if (entries.length === 0) return 0;
   const total = entries.reduce((sum, entry) => sum + charLength(entry.text), 0);

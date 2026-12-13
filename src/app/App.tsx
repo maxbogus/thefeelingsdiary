@@ -14,6 +14,7 @@ import {
 } from '@/features/migration/legacy-source';
 import type { LegacyReadResult } from '@/features/migration/legacy-source';
 import { MoodPicker } from '@/features/mood/MoodPicker';
+import { InsightsPanel } from '@/features/insights/InsightsPanel';
 import { MlPanel } from '@/features/insights/MlPanel';
 import { MlSettingsPanel } from '@/features/insights/MlSettingsPanel';
 import { loadConsent, saveConsent, type MlConsent } from '@/ml/consent';
@@ -70,6 +71,8 @@ export function App(): ReactElement {
   const filter = useDiary((state) => state.filter);
   const setFilter = useDiary((state) => state.setFilter);
   const screen = useDiary((state) => state.screen);
+  const view = useDiary((state) => state.view);
+  const setView = useDiary((state) => state.setView);
   const init = useDiary((state) => state.init);
   const refresh = useDiary((state) => state.refresh);
   const select = useDiary((state) => state.select);
@@ -458,88 +461,137 @@ export function App(): ReactElement {
             </p>
           ) : null}
 
-          <div className="shell__body" data-layout="split" data-screen={screen}>
-            <EntryList
-              entries={entries}
-              selectedId={selectedId}
-              filter={filter}
-              onFilterChange={setFilter}
-              onCreate={openCreate}
-              onSelect={handleSelect}
-              scrollRoot={scrollRoot}
-              listRef={setScrollRoot}
-              onDelete={(id) => {
-                void removeEntry(id);
+          <nav className="tabs" role="tablist" aria-label="Разделы">
+            <button
+              type="button"
+              role="tab"
+              id="tab-diary"
+              className="tabs__tab"
+              aria-selected={view === 'diary'}
+              aria-controls="panel-diary"
+              onClick={() => {
+                setView('diary');
               }}
-            />
+            >
+              Дневник
+            </button>
+            <button
+              type="button"
+              role="tab"
+              id="tab-insights"
+              className="tabs__tab"
+              aria-selected={view === 'insights'}
+              aria-controls="panel-insights"
+              onClick={() => {
+                setView('insights');
+              }}
+            >
+              Анализ
+            </button>
+          </nav>
 
-            <div className="shell__editor">
-              {selected === null ? (
-                <>
-                  {/* Возврат из экрана создания в список — только на мобильном
-                    каркасе (на десктопе обе панели видны, `screen` их не прячет). */}
-                  <div className="create-back">
-                    <button
-                      type="button"
-                      className="link"
-                      onClick={() => {
-                        select(null);
-                      }}
-                    >
-                      ← К списку
-                    </button>
-                  </div>
-                  {/* Настроение — первый шаг создания: отсюда запись появляется
-                    одним касанием (US-3). Блок живёт у редактора, а не в списке. */}
-                  <div className="quick">
-                    <p className="quick__label">Отметить настроение одним касанием</p>
-                    <MoodPicker value={null} onChange={handleQuickMood} />
-                    <p className="quick__hint">
-                      Записи хранятся на этом устройстве и никуда не отправляются.
-                    </p>
-                  </div>
-                  <MlPanel
-                    consent={consent}
-                    sizeLabel={PACK_SIZE_LABEL}
-                    runtimeLabel={ORT_RUNTIME_LABEL}
-                    onAllow={() => {
-                      persistConsent('granted');
-                    }}
-                    onRefuse={() => {
-                      persistConsent('refused');
-                    }}
-                    onDisable={() => {
-                      persistConsent('disabled');
-                    }}
-                  />
-                  <MlSettingsPanel
-                    settings={settings}
-                    mlState={mlState}
-                    onChange={handleSettingsChange}
-                    onResetCache={handleResetCache}
-                  />
-                  <p className="empty empty--desktop">Выберите запись слева или создайте новую.</p>
-                </>
-              ) : (
-                <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
-                  <EntryEditor
-                    key={selected.id}
-                    entry={selected}
-                    consent={consent}
-                    tier={mlState?.tier ?? 'T0'}
-                    settings={settings}
-                    onSave={(patch) => {
-                      void saveEntry(selected.id, patch);
-                    }}
-                    onClose={handleClose}
-                    onDelete={() => {
-                      void removeEntry(selected.id);
-                    }}
-                  />
-                </Suspense>
-              )}
+          {view === 'insights' ? (
+            <div
+              id="panel-insights"
+              role="tabpanel"
+              aria-labelledby="tab-insights"
+              className="insights"
+            >
+              <InsightsPanel entries={entries} />
             </div>
-          </div>
+          ) : (
+            <div
+              id="panel-diary"
+              role="tabpanel"
+              aria-labelledby="tab-diary"
+              className="shell__body"
+              data-layout="split"
+              data-screen={screen}
+            >
+              <EntryList
+                entries={entries}
+                selectedId={selectedId}
+                filter={filter}
+                onFilterChange={setFilter}
+                onCreate={openCreate}
+                onSelect={handleSelect}
+                scrollRoot={scrollRoot}
+                listRef={setScrollRoot}
+                onDelete={(id) => {
+                  void removeEntry(id);
+                }}
+              />
+
+              <div className="shell__editor">
+                {selected === null ? (
+                  <>
+                    {/* Возврат из экрана создания в список — только на мобильном
+                    каркасе (на десктопе обе панели видны, `screen` их не прячет). */}
+                    <div className="create-back">
+                      <button
+                        type="button"
+                        className="link"
+                        onClick={() => {
+                          select(null);
+                        }}
+                      >
+                        ← К списку
+                      </button>
+                    </div>
+                    {/* Настроение — первый шаг создания: отсюда запись появляется
+                    одним касанием (US-3). Блок живёт у редактора, а не в списке. */}
+                    <div className="quick">
+                      <p className="quick__label">Отметить настроение одним касанием</p>
+                      <MoodPicker value={null} onChange={handleQuickMood} />
+                      <p className="quick__hint">
+                        Записи хранятся на этом устройстве и никуда не отправляются.
+                      </p>
+                    </div>
+                    <MlPanel
+                      consent={consent}
+                      sizeLabel={PACK_SIZE_LABEL}
+                      runtimeLabel={ORT_RUNTIME_LABEL}
+                      onAllow={() => {
+                        persistConsent('granted');
+                      }}
+                      onRefuse={() => {
+                        persistConsent('refused');
+                      }}
+                      onDisable={() => {
+                        persistConsent('disabled');
+                      }}
+                    />
+                    <MlSettingsPanel
+                      settings={settings}
+                      mlState={mlState}
+                      onChange={handleSettingsChange}
+                      onResetCache={handleResetCache}
+                    />
+                    <p className="empty empty--desktop">
+                      Выберите запись слева или создайте новую.
+                    </p>
+                  </>
+                ) : (
+                  <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
+                    <EntryEditor
+                      key={selected.id}
+                      entry={selected}
+                      consent={consent}
+                      tier={mlState?.tier ?? 'T0'}
+                      settings={settings}
+                      onSave={(patch) => {
+                        void saveEntry(selected.id, patch);
+                      }}
+                      onClose={handleClose}
+                      onDelete={() => {
+                        void removeEntry(selected.id);
+                      }}
+                    />
+                  </Suspense>
+                )}
+              </div>
+            </div>
+          )}
         </div>
         <div className="shell__ear" aria-hidden="true" />
 
