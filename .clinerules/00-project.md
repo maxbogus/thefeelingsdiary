@@ -8,7 +8,7 @@
 ```
 src/
   app/            # bootstrap, store (zustand), одноэкранный shell (без роутера)
-  app/assets/     # логотипы футера (VK, Alpha Function) — перенесены с исходного сайта
+  app/assets/     # логотипы футера (VK, Alpha Function — с исходного сайта; GitHub — знак репозитория)
   entities/entry/ # zod-модель записи, docToPlaintext, группировка месяцев/дней, фильтр, поиск
   features/
     editor/       # TipTap, тулбар, автосейв (ленивый чанк)

@@ -3,6 +3,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactElement
 import { useDiary } from '@/app/store';
 import type { Mood } from '@/entities/entry/schema';
 import alphaFunctionLogo from '@/app/assets/alpha-function-logo.svg';
+import githubLogo from '@/app/assets/github-logo.svg';
 import vkLogo from '@/app/assets/vk-logo.svg';
 import { EntryList } from '@/features/list/EntryList';
 import { MigrationScreen } from '@/features/migration/MigrationScreen';
@@ -533,7 +534,7 @@ export function App(): ReactElement {
 
       <footer className="app-footer">
         {/* Статус и действия бэкапа переехали в шапку; в футере остаётся
-            legacy `.footerSecondRow` — соц-ссылки 32×32 по краям. */}
+            legacy `.footerSecondRow` — соц-ссылки 32×32 и ссылка на репозиторий. */}
         <div className="app-footer__social">
           <a
             href="https://vk.com/thefeelingsdiary"
@@ -542,6 +543,15 @@ export function App(): ReactElement {
             rel="noopener noreferrer"
           >
             <img src={vkLogo} alt="VK" width={32} height={32} />
+          </a>
+          <a
+            href="https://github.com/maxbogus/thefeelingsdiary"
+            aria-label="GitHub"
+            title="Open source — исходный код"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <img src={githubLogo} alt="GitHub" width={32} height={32} />
           </a>
           <a
             href="https://alpha-function.ru/"

@@ -86,13 +86,17 @@ describe('App', () => {
     expect(useDiary.getState().entries).toHaveLength(1);
   });
 
-  it('показывает футер старого сайта с внешними ссылками (TFD-1.18)', async () => {
+  it('показывает футер с внешними ссылками и ссылкой на репозиторий (TFD-1.18)', async () => {
     render(<App />);
     await screen.findByRole('heading', { name: 'Feelings diary' });
 
     const vk = screen.getByRole('link', { name: 'VK' });
     expect(vk).toHaveAttribute('href', 'https://vk.com/thefeelingsdiary');
     expect(vk.querySelector('img')).toHaveAttribute('alt', 'VK');
+
+    const github = screen.getByRole('link', { name: 'GitHub' });
+    expect(github).toHaveAttribute('href', 'https://github.com/maxbogus/thefeelingsdiary');
+    expect(github.querySelector('img')).toHaveAttribute('alt', 'GitHub');
 
     const alpha = screen.getByRole('link', { name: 'Alpha Function' });
     expect(alpha).toHaveAttribute('href', 'https://alpha-function.ru/');

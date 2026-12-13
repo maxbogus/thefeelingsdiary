@@ -125,7 +125,7 @@ interface LegacyEntry {
 | Поле заголовка | Roboto 500 20/28, ls .15, placeholder .3 | `--type-field` |
 | Шапка / соц-иконки | 56px (высота растёт по контенту) · 32px | `--size-toolbar`, `--size-social` |
 | Шапка: статус + действия бэкапа (TFD-1.38) | «Дневник хранится на этом устройстве» + «Импорт JSON», «Скачать Markdown», «Печать в PDF», «Сохранить копию» | `.app-bar__status`, `.app-bar__action` |
-| Футер (TFD-1.18) | одна соц-строка `#F6F6F6`, иконки 32×32 (VK, Alpha Function) | `.app-footer__social` |
+| Футер (TFD-1.18) | одна соц-строка `#F6F6F6`, иконки 32×32 (VK, GitHub, Alpha Function) | `.app-footer__social` |
 | Липкие заголовки дат (TFD-1.30) | месяц 56px (padding 16×2 + 24), день 32px | `--size-month-header`, `--size-day-header` |
 
 Шрифты — только локальные `@fontsource/nunito` + `@fontsource/roboto` 5.3.0
