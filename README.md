@@ -13,6 +13,7 @@ Ready: editor, timeline with filters and infinite scroll, search, migration from
 4. **No promises without numbers**. Thresholds (60 chars, p95 inference, bundle size) are fixed in `docs/METRICS.md`, not postulated.
 
 ## Tech Stack
+
 - Node 24 (Node 25 breaks `localStorage` in jsdom/Vitest), Yarn 4
 - Vite 8, React 19, TipTap 3
 - IndexedDB, transformers.js 4
@@ -36,9 +37,10 @@ Design mirrors the original site. Fonts are local (`@fontsource`), zero third-pa
 
 ## Data & Migration
 
-Data resides in IndexedDB (`tfd` store, `entries` and `meta` tables). 
+Data resides in IndexedDB (`tfd` store, `entries` and `meta` tables).
 
-Legacy entries from `localStorage["entries"]` migrate automatically on first run. The migration screen (dry-run, report, rollback option) appears automatically.  
+Legacy entries from `localStorage["entries"]` migrate automatically on first run. The migration screen (dry-run, report, rollback option) appears automatically.
+
 > **Note**: `localhost` has a different origin, blocking auto-read of legacy data in dev. To test migration, open the console at `https://thefeelingsdiary.ru`, run `copy(localStorage.getItem('entries'))`, and paste the result into the import interface.
 
 Full deployment and rollback checklist: `docs/MIGRATION.md`.
@@ -54,18 +56,18 @@ Production: Static site on GitHub Pages with custom domain `https://thefeelingsd
 
 ## Documentation
 
-| File | Content |
-| :--- | :--- |
-| `docs/SPEC.md` | MVP requirements, data model, non-functional requirements |
-| `docs/ADR-001-stack.md` | Stack selection rationale |
-| `docs/ADR-002-compute-ladder.md` | WebGPU → WASM → rules ladder, thresholds, tokenization benchmarks |
-| `docs/ADR-003-wasm-boundaries.md` | Asset budget, CSP, WASM boundaries |
-| `docs/ADR-004-origin-and-legacy-data.md` | Migration rules, validation, origin constraints |
-| `docs/ADR-005-list-rendering.md` | Timeline rendering: PAGE_SIZE, content-visibility, virtualization thresholds |
-| `docs/METRICS.md` | Corpus length statistics, performance threshold validation |
-| `docs/MIGRATION.md` | Runbook: migration, verification, rollback, deployment |
-| `docs/HANDOFF.md` | Current work status and next steps |
-| `.clinerules/00-project.md` | Project map for AI agents |
+| File                                     | Content                                                                      |
+| :--------------------------------------- | :--------------------------------------------------------------------------- |
+| `docs/SPEC.md`                           | MVP requirements, data model, non-functional requirements                    |
+| `docs/ADR-001-stack.md`                  | Stack selection rationale                                                    |
+| `docs/ADR-002-compute-ladder.md`         | WebGPU → WASM → rules ladder, thresholds, tokenization benchmarks            |
+| `docs/ADR-003-wasm-boundaries.md`        | Asset budget, CSP, WASM boundaries                                           |
+| `docs/ADR-004-origin-and-legacy-data.md` | Migration rules, validation, origin constraints                              |
+| `docs/ADR-005-list-rendering.md`         | Timeline rendering: PAGE_SIZE, content-visibility, virtualization thresholds |
+| `docs/METRICS.md`                        | Corpus length statistics, performance threshold validation                   |
+| `docs/MIGRATION.md`                      | Runbook: migration, verification, rollback, deployment                       |
+| `docs/HANDOFF.md`                        | Current work status and next steps                                           |
+| `.clinerules/00-project.md`              | Project map for AI agents                                                    |
 
 ## License & Commercial Adaptation
 
