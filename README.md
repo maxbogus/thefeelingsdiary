@@ -1,137 +1,76 @@
-# The Feelings Diary — локальный дневник чувств с ML в браузере
+# The Feelings Diary
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+Anonymous mood diary with browser-based ML analysis. Entries live only in the user's browser. No servers, no accounts, no third-party scripts.
 
-Анонимный дневник настроения: записи живут только в браузере пользователя,
-анализ текста идёт на устройстве (WebGPU → WASM → правила), без сервера и без
-аккаунтов.
+**Status**: Phase 1 (MVP).  
+Ready: editor, timeline with filters and infinite scroll, search, migration from `localStorage`, backups (JSON/Markdown/PDF), PWA offline, CSP, rule-based mood hint (T0).
 
-**Статус: фаза 1, MVP готов к выкатке** — редактор, лента по месяцам и дням
-(фильтры настроения/периода, инфинити-скролл), настроения, хранилище IndexedDB,
-поиск, миграция старого дневника из `localStorage["entries"]`, JSON/Markdown/PDF
-бэкап, PWA-офлайн и CSP, подсказка настроения по правилам (T0). Деплой — GitHub
-Pages (`TFD-1.14`). Реестр задач — TaskHub, проект `thefeelingsdiary`.
+## Principles
 
-## Принципы
+1. **Local-first by default**. Data stays in IndexedDB. Analytics and trackers are removed.
+2. **Analysis is a hint, not a verdict**. ML suggests mood and topics. The user has the final say. Hints are labeled by source (rules/model) and can be disabled.
+3. **Honest degradation**. Weak devices do not download 118 MB models. Lexicon arithmetic (T0, 0 KB) runs first. Models load only with explicit consent and if benchmarked speed exceeds the threshold.
+4. **No promises without numbers**. Thresholds (60 chars, p95 inference, bundle size) are fixed in `docs/METRICS.md`, not postulated.
 
-1. **Локально по умолчанию.** Данные не покидают устройство: IndexedDB, никаких
-   сетевых записей, ноль third-party скриптов. Аналитика исходного сайта
-   (Яндекс.Метрика + Webvisor) удалена — она противоречила заявлению о
-   приватности.
-2. **Анализ — подсказка, не приговор.** ML предлагает настроение и темы,
-   выбор всегда за пользователем; подсказка помечается источником
-   (`правила` / `модель`) и может быть отключена.
-3. **Честная деградация.** Слабые устройства не качают 118 МБ: работает
-   лексикон-арифметика (T0, 0 КБ), модель подключается по согласию и только
-   если измеренно быстрее порога.
-4. **Никаких обещаний без чисел.** Пороги (60 символов, p95 инференса, размер
-   бандла) фиксируются замерами в `docs/METRICS.md`, а не постулируются.
+## Tech Stack
+- Node 24 (Node 25 breaks `localStorage` in jsdom/Vitest), Yarn 4
+- Vite 8, React 19, TipTap 3
+- IndexedDB, transformers.js 4
+- Compute ladder: WebGPU → WASM → rules
 
-## Документы
+## Development
 
-| Файл                                     | Что внутри                                                                            |
-| ---------------------------------------- | ------------------------------------------------------------------------------------- |
-| `docs/SPEC.md`                           | требования MVP: паритет с исходным сайтом, модель данных, нефункциональные требования |
-| `docs/ADR-001-stack.md`                  | выбор стека (Vite 8 / React 19 / TipTap 3 / IndexedDB / transformers.js 4)            |
-| `docs/ADR-002-compute-ladder.md`         | лестница WebGPU → WASM → правила, пороги и замеры токенизации                         |
-| `docs/ADR-003-wasm-boundaries.md`        | что грузим как WASM, бюджет ассетов, CSP, эксперименты Argon2/sqlite                  |
-| `docs/ADR-004-origin-and-legacy-data.md` | origin и доступ к старым записям, правила миграции, выбор валидации                   |
-| `docs/ADR-005-list-rendering.md`         | лента: окно `PAGE_SIZE`, `content-visibility`, замеры и порог для виртуализации       |
-| `docs/METRICS.md`                        | корпусная статистика длин и валидация порогов «60 символов» / cap 2800 (TFD-1.15)     |
-| `docs/MIGRATION.md`                      | runbook: забрать записи, проверить перенос, откатить, выкатить                        |
-| `docs/HANDOFF.md`                        | состояние работ и следующий шаг                                                       |
-| `LICENSE`                                | лицензия MIT на код проекта                                                           |
-| `NOTICE`                                 | происхождение кода/ассетов и лицензии третьих сторон                                  |
-| `.clinerules/00-project.md`              | карта проекта для агентов                                                             |
-
-## Дорожная карта
-
-- **Фаза 1 — MVP (релиз 1.0):** паритет с исходным сайтом (редактор, список по
-  месяцам, поиск, настроение), IndexedDB, миграция старых записей, бэкап,
-  PWA-офлайн, T0-подсказка настроения, приватность.
-- **Фаза 2 — on-device ML (2.0):** модель настроения на устройстве с
-  GPU→CPU-фолбэком, семантический поиск, недельный дайджест.
-- **Фаза 3 — доверие и глубина (3.0):** шифрование дневника паролем, колесо
-  эмоций, мультиязычность, импорт из других дневников.
-
-## Разработка
-
-Требуется **Node 24** (Node 25 ломает `localStorage` в jsdom/Vitest — см.
-`.nvmrc`) и **yarn 4**. Единая точка входа — `make help`:
+Unified entry point via `make`.
 
 ```bash
-nvm use            # 24.x из .nvmrc
-make install       # зависимости
-make dev           # http://localhost:5173
-make build         # tsc --noEmit + vite build → dist/
-make preview       # предпросмотр прод-сборки
-make check         # lint + типы + тесты + build + бюджеты (bundle/assets/styles)
-make bundle-check  # первый экран ≤ 150 КиБ gzip
-make styles-check  # типографика старого сайта 1:1 + локальные шрифты, 0 cross-origin
+nvm use            # Switch to Node 24.x from .nvmrc
+make install       # Install dependencies
+make dev           # Start dev server at http://localhost:5173
+make build         # Build: tsc --noEmit + vite build → dist/
+make check         # Lint, types, tests, build, and budget checks (bundle/assets/styles)
+make bundle-check  # Verify: first screen ≤ 150 KiB gzip
+make styles-check  # Verify: typography 1:1 to original site, local fonts, 0 cross-origin requests
 ```
 
-Дизайн повторяет исходный сайт: шкала Nunito/Roboto и каркас (шапка 56px,
-чёрный FAB, месячные подписи `rgba(70,70,70,.3)`, даты Roboto `#B8BCC2`, футер с
-соц-ссылками и ссылкой на репозиторий (VK, GitHub, Alpha Function) 32×32) — в
-`src/app/styles/global.css`/`app.css`, контракт значений —
-`scripts/check-styles.mjs` (`docs/SPEC.md` §5.1). Шрифты
-локальные (`@fontsource`), сторонних запросов нет; логотипы футера —
-`src/app/assets/` (происхождение в README рядом).
+Design mirrors the original site. Fonts are local (`@fontsource`), zero third-party requests. Style value contracts are enforced by `scripts/check-styles.mjs`.
 
-Данные лежат в IndexedDB `tfd` (`entries`, `meta`). Старый дневник читается из
-`localStorage["entries"]` и **никогда не удаляется**; экран переноса (dry-run,
-отчёт, откат) появляется автоматически при первом запуске с неперенесёнными
-записями. Подробности и чек-лист выкатки: `docs/MIGRATION.md`.
+## Data & Migration
 
-### Посмотреть свои записи локально
+Data resides in IndexedDB (`tfd` store, `entries` and `meta` tables). 
 
-`localhost` — другой origin, поэтому авто-чтения старых записей там нет. На
-`https://thefeelingsdiary.ru` в консоли выполните
-`copy(localStorage.getItem('entries'))` и вставьте строку в «Импорт старого
-дневника» → «Проверить и показать отчёт» → «Перенести».
+Legacy entries from `localStorage["entries"]` migrate automatically on first run. The migration screen (dry-run, report, rollback option) appears automatically.  
+> **Note**: `localhost` has a different origin, blocking auto-read of legacy data in dev. To test migration, open the console at `https://thefeelingsdiary.ru`, run `copy(localStorage.getItem('entries'))`, and paste the result into the import interface.
 
-## Деплой
+Full deployment and rollback checklist: `docs/MIGRATION.md`.
 
-Прод — статика на **GitHub Pages** под custom domain
-`https://thefeelingsdiary.ru`. Это тот же origin, что у исходного сайта: смена
-схемы/домена сделала бы старые записи из `localStorage` недоступными
-(`docs/ADR-004-origin-and-legacy-data.md`).
+## Deployment
 
-- **Автоматически:** пуш в `main` собирает `dist/` и выкатывает его
-  (`.github/workflows/deploy.yml`, `actions/deploy-pages`). Нужен включённый
-  Pages: GitHub → Settings → Pages → Source: **GitHub Actions**.
-- **Вручную (фолбэк):** `make build` → содержимое `dist/` выложить на хостинг.
-- **Custom domain** `thefeelingsdiary.ru` задаётся в GitHub → Settings → Pages;
-  `CNAME` в репозитории не хранится (домен настраивается отдельно). DNS: apex
-  `A`-записи на IP GitHub Pages.
-- **Ограничение GH Pages:** платформа не даёт задавать заголовки
-  `Cross-Origin-Opener-Policy`/`Cross-Origin-Embedder-Policy`, поэтому WASM
-  работает в **single-thread** (фаза 2 ML). Если понадобятся threads — переезд
-  на Cloudflare Pages/Netlify с `_headers` (`docs/ADR-003-wasm-boundaries.md`).
-- **Офлайн-кэш:** workbox-precache ревизионит `sw.js` на каждом релизе, а
-  `UpdatePrompt` показывает «Доступно обновление — Обновить» (`TFD-1.10`).
+Production: Static site on GitHub Pages with custom domain `https://thefeelingsdiary.ru`.
 
-## Происхождение
+- **Automated**: Push to `main` triggers `.github/workflows/deploy.yml`, builds `dist/`, and deploys. Repository settings must have Pages Source set to GitHub Actions.
+- **Custom domain is mandatory**. Changing the scheme or domain breaks access to legacy `localStorage` data (see `docs/ADR-004-origin-and-legacy-data.md`).
+- **Platform limitations**: GitHub Pages does not allow setting `Cross-Origin-Opener-Policy` / `Cross-Origin-Embedder-Policy` headers. WASM runs single-threaded. Multi-threading (Phase 2) requires migrating to Cloudflare Pages or Netlify with `_headers` configuration.
+- **Offline cache**: `workbox-precache` revisions `sw.js` per release. `UpdatePrompt` notifies users of available updates.
 
-Пересборка `thefeelingsdiary.ru` (React + Draft.js + JSS, данные в
-`localStorage["entries"]`, экспорт PDF через jsPDF). Поведение восстановлено по
-минифицированному бандлу `main.29b9ecaa.js`.
+## Documentation
 
-Исходники сайта в рабочем дереве отсутствуют (проверено 2026-12-06: каталога
-`*feeling*` нет, `draft-js` не встречается ни в одном `package.json`). Если
-репозиторий найдётся, паритет и миграция переводятся на код (донор
-`LOC-SELF-01`). Локальные доноры можно переносить кодом: см.
-`~/Repositories/donors.md` §1.1.
+| File | Content |
+| :--- | :--- |
+| `docs/SPEC.md` | MVP requirements, data model, non-functional requirements |
+| `docs/ADR-001-stack.md` | Stack selection rationale |
+| `docs/ADR-002-compute-ladder.md` | WebGPU → WASM → rules ladder, thresholds, tokenization benchmarks |
+| `docs/ADR-003-wasm-boundaries.md` | Asset budget, CSP, WASM boundaries |
+| `docs/ADR-004-origin-and-legacy-data.md` | Migration rules, validation, origin constraints |
+| `docs/ADR-005-list-rendering.md` | Timeline rendering: PAGE_SIZE, content-visibility, virtualization thresholds |
+| `docs/METRICS.md` | Corpus length statistics, performance threshold validation |
+| `docs/MIGRATION.md` | Runbook: migration, verification, rollback, deployment |
+| `docs/HANDOFF.md` | Current work status and next steps |
+| `.clinerules/00-project.md` | Project map for AI agents |
 
-## Лицензия
+## License & Commercial Adaptation
 
-Репозиторий: <https://github.com/maxbogus/thefeelingsdiary>. Код проекта —
-[MIT](./LICENSE) © 2026 Maxim Boguslavskiy. Приложение распространяется по
-open source-модели: можно использовать, изменять и распространять при
-сохранении уведомления об авторских правах. Если нужна адаптация под
-конкретного заказчика (дизайн, интеграции, другой язык/домен) — её можно
-заказать.
+Code is licensed under **MIT** © 2026 Maxim Boguslavskiy.  
+You may use, modify, and distribute the code while retaining the copyright notice. ML model weights are excluded from the repository and served only from the authorized origin.
 
-Сторонние библиотеки и модели сохраняют свои лицензии (MIT / Apache-2.0 /
-OFL-1.1) — происхождение и атрибуция в [`NOTICE`](./NOTICE). Веса моделей в
-репозиторий не входят (`.gitignore`), они отдаются только со своего origin.
+**Need a custom adaptation?**  
+If you require tailored design, specific integrations, different language support, or a custom domain deployment for your organization, contact me directly to discuss commercial development and engineering terms.
