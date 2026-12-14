@@ -22,6 +22,7 @@ export const META_KEYS = {
   settings: 'settings',
   mlState: 'mlState',
   mlConsent: 'mlConsent',
+  theme: 'theme',
   legacyBackup: 'legacyBackup',
   lastMigration: 'lastMigration',
 } as const;

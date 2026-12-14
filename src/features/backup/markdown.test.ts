@@ -45,6 +45,12 @@ describe('Markdown-экспорт (TFD-1.8)', () => {
     expect(dayHeaders).toHaveLength(1);
   });
 
+  it('выводит ссылки записи отдельными строками Markdown', () => {
+    const md = buildDiaryMarkdown([entry('a', { links: ['https://example.com/x'] })]);
+
+    expect(md).toContain('- [https://example.com/x](https://example.com/x)');
+  });
+
   it('имя файла содержит UTC-дату в формате YYYY-MM-DD', () => {
     expect(markdownFileName(new Date(Date.UTC(2026, 11, 9, 10, 0, 0)))).toBe(
       'thefeelingsdiary-2026-12-09.md',

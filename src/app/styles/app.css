@@ -6,6 +6,27 @@
  * хардкодим: контракт проверяет `scripts/check-styles.mjs`.
  * ========================================================================== */
 
+/* ---------- тёмная тема: оверрайд только --color-* ----------
+   Светлая палитра из `global.css` остаётся контрактом (check-styles).
+   `:root[data-theme='dark']` специфичнее `:root`, поэтому токены переопределяются
+   при `data-theme="dark"` на <html>; без атрибута всё по-прежнему светлое.
+   Типографику/размеры (`--type-*`, `--size-*`) не трогаем. */
+:root[data-theme='dark'] {
+  --color-bg: #17181a;
+  --color-surface: #232529;
+  --color-hover: #2b2e33;
+  --color-text: #e8eaed;
+  --color-text-muted: #a6adb8;
+  --color-text-faint: #737a85;
+  --color-disabled: #5b6169;
+  --color-month: rgba(232, 234, 237, 0.28);
+  --color-border: rgba(232, 234, 237, 0.12);
+  --color-good: #7fb53a;
+  --color-normal: #d9ab3f;
+  --color-terrible: #e0564d;
+  color-scheme: dark;
+}
+
 /* ---------- каркас: шапка, футер, floating add ---------- */
 
 .app {
@@ -1303,4 +1324,279 @@
   margin: 0;
   text-align: right;
   color: var(--color-text);
+}
+
+/* ---------- мета записи: ссылки и теги (diploma-2020) ---------- */
+.editor__meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.tag-field,
+.links-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tag-field__label {
+  font: var(--type-entry-title);
+  color: var(--color-text-muted);
+  min-width: 72px;
+}
+
+.tag-field__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.tag-field__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font: var(--type-entry-text);
+  color: var(--color-text);
+}
+
+.tag-field__remove {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--color-text-faint);
+  padding: 0;
+  line-height: 1;
+}
+
+.tag-field__input {
+  flex: 1 1 160px;
+  min-width: 120px;
+  border: none;
+  border-bottom: 1px dashed var(--color-border);
+  background: transparent;
+  font: var(--type-entry-text);
+  color: var(--color-text);
+  padding: 2px 0;
+}
+
+.links-field {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.links-field__list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.links-field__item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font: var(--type-entry-text);
+  word-break: break-all;
+}
+
+.links-field__item a {
+  color: var(--color-text-muted);
+}
+
+.links-field__error {
+  color: var(--color-terrible);
+  font: var(--type-entry-text);
+}
+
+/* ---------- аналитика: donut, дни недели, год в пикселях ---------- */
+.period-select {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  font: var(--type-entry-text);
+  color: var(--color-text-muted);
+}
+
+.period-select select {
+  font: var(--type-entry-text);
+  padding: 2px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+
+.analytics {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.analytics__donut {
+  width: 120px;
+  height: 120px;
+  flex: 0 0 auto;
+}
+
+.analytics__legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font: var(--type-entry-text);
+  color: var(--color-text);
+}
+
+.analytics__swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 4px;
+}
+
+.analytics__swatch--good {
+  background: var(--color-good);
+}
+.analytics__swatch--normal {
+  background: var(--color-normal);
+}
+.analytics__swatch--terrible {
+  background: var(--color-terrible);
+}
+.analytics__swatch--none {
+  background: var(--color-text-faint);
+}
+
+.weekday-bars {
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-1);
+  height: 96px;
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.weekday-bars__col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  flex: 1 1 0;
+  height: 100%;
+}
+
+.weekday-bars__bar {
+  width: 100%;
+  min-height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--color-text-faint);
+}
+
+.weekday-bars__bar--good {
+  background: var(--color-good);
+}
+.weekday-bars__bar--normal {
+  background: var(--color-normal);
+}
+.weekday-bars__bar--terrible {
+  background: var(--color-terrible);
+}
+.weekday-bars__bar--none {
+  background: var(--color-text-faint);
+}
+
+.weekday-bars__label {
+  font: var(--type-entry-text);
+  color: var(--color-text-muted);
+  margin-top: 4px;
+}
+
+.pixels {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  overflow-x: auto;
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.pixels__row {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.pixels__month {
+  flex: 0 0 40px;
+  font: var(--type-entry-text);
+  color: var(--color-text-muted);
+}
+
+.pixels__cell {
+  flex: 1 1 0;
+  min-width: 6px;
+  aspect-ratio: 1;
+  border-radius: 2px;
+  background: var(--color-surface);
+}
+
+.pixels__cell--good {
+  background: var(--color-good);
+}
+.pixels__cell--normal {
+  background: var(--color-normal);
+}
+.pixels__cell--terrible {
+  background: var(--color-terrible);
+}
+.pixels__cell--none {
+  background: var(--color-text-faint);
+}
+.pixels__cell--empty {
+  background: transparent;
+}
+
+/* ---------- схлопывающиеся секции «Анализа» ---------- */
+.insights__section {
+  border-top: 1px solid var(--color-border);
+  padding: var(--space-1) 0;
+}
+
+.insights__section-summary {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  cursor: pointer;
+  list-style: none;
+}
+
+.insights__section-summary::-webkit-details-marker {
+  display: none;
+}
+
+.insights__section-summary::before {
+  content: '▸';
+  display: inline-block;
+  color: var(--color-text-faint);
+  transition: transform 0.15s ease;
+}
+
+.insights__section[open] > .insights__section-summary::before {
+  transform: rotate(90deg);
+}
+
+.insights__section-summary .insights__heading {
+  margin: 0;
 }

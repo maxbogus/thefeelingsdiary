@@ -23,6 +23,10 @@ export interface NewEntryInput {
   mood?: Mood | null;
   doc?: TipTapDoc;
   createdAt?: Date;
+  links?: string[];
+  people?: string[];
+  situations?: string[];
+  goals?: string[];
   legacyId?: number;
   legacyCreated?: string;
 }
@@ -31,6 +35,10 @@ export interface EntryPatch {
   title?: string;
   mood?: Mood | null;
   doc?: TipTapDoc;
+  links?: string[];
+  people?: string[];
+  situations?: string[];
+  goals?: string[];
   analysis?: Analysis;
 }
 
@@ -79,6 +87,10 @@ export function createEntriesRepo(db: IDBPDatabase<TfdDatabase>): EntriesRepo {
         mood: input.mood ?? null,
         doc,
         text: docToPlaintext(doc),
+        ...(input.links === undefined ? {} : { links: input.links }),
+        ...(input.people === undefined ? {} : { people: input.people }),
+        ...(input.situations === undefined ? {} : { situations: input.situations }),
+        ...(input.goals === undefined ? {} : { goals: input.goals }),
         ...(input.legacyId === undefined ? {} : { legacyId: input.legacyId }),
         ...(input.legacyCreated === undefined ? {} : { legacyCreated: input.legacyCreated }),
       };
@@ -116,6 +128,10 @@ export function createEntriesRepo(db: IDBPDatabase<TfdDatabase>): EntriesRepo {
         text: docToPlaintext(doc),
         updatedAt: new Date().toISOString(),
         ...(patch.analysis === undefined ? {} : { analysis: patch.analysis }),
+        ...(patch.links === undefined ? {} : { links: patch.links }),
+        ...(patch.people === undefined ? {} : { people: patch.people }),
+        ...(patch.situations === undefined ? {} : { situations: patch.situations }),
+        ...(patch.goals === undefined ? {} : { goals: patch.goals }),
       };
       assertValid(next);
       await db.put('entries', next);

@@ -63,6 +63,42 @@ describe('EntrySchema', () => {
     const parsed = EntrySchema.safeParse(entry);
     expect(parsed.success && parsed.data.legacyCreated).toBe('Mon Dec 07 2026 00:20:04 GMT+0300');
   });
+
+  it('принимает ссылки, людей, ситуации и цели', () => {
+    const entry = makeEntry({
+      links: ['https://example.com/post'],
+      people: ['Аня'],
+      situations: ['работа'],
+      goals: ['спорт'],
+    });
+    const parsed = EntrySchema.safeParse(entry);
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.links).toEqual(['https://example.com/post']);
+      expect(parsed.data.people).toEqual(['Аня']);
+      expect(parsed.data.situations).toEqual(['работа']);
+      expect(parsed.data.goals).toEqual(['спорт']);
+    }
+  });
+
+  it('не требует новых полей (обратная совместимость со старыми записями)', () => {
+    const parsed = EntrySchema.safeParse(makeEntry());
+    expect(parsed.success).toBe(true);
+    if (parsed.success) {
+      expect(parsed.data.links).toBeUndefined();
+      expect(parsed.data.people).toBeUndefined();
+    }
+  });
+
+  it('отвергает не-URL в ссылках', () => {
+    expect(EntrySchema.safeParse(makeEntry({ links: ['не ссылка'] })).success).toBe(false);
+  });
+
+  it('отвергает пустые теги людей/ситуаций/целей', () => {
+    expect(EntrySchema.safeParse(makeEntry({ people: [''] })).success).toBe(false);
+    expect(EntrySchema.safeParse(makeEntry({ situations: ['   '] })).success).toBe(false);
+    expect(EntrySchema.safeParse(makeEntry({ goals: [''] })).success).toBe(false);
+  });
 });
 
 describe('docToPlaintext', () => {

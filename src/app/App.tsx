@@ -23,6 +23,7 @@ import { DevPanel } from '@/ml/DevPanel';
 import { BenchPanel } from '@/ml/BenchPanel';
 import { ensureMlState, type MlState } from '@/ml/state';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type MlSettings } from '@/ml/settings';
+import { applyTheme, loadTheme, saveTheme, type Theme } from '@/features/theme/theme';
 import {
   applyMigration,
   backupLegacyRaw,
@@ -95,6 +96,8 @@ export function App(): ReactElement {
   const [consent, setConsent] = useState<MlConsent | null>(null);
   // Настройки ML (TFD-3.4): порог θ и режим «не предлагать».
   const [settings, setSettings] = useState<MlSettings>(DEFAULT_SETTINGS);
+  // Тема оформления: светлая палитра по умолчанию, тёмная — опт-ин.
+  const [theme, setTheme] = useState<Theme>('light');
   const dbRef = useRef<IDBPDatabase<TfdDatabase> | null>(null);
   const repoRef = useRef<EntriesRepo | null>(null);
   const cancellationRef = useRef<boolean>(false);
@@ -115,6 +118,13 @@ export function App(): ReactElement {
   };
   const handleResetCache = (): void => {
     void resetAnalysisCache();
+  };
+  // Тема: применяем сразу и пишем в meta.theme, не дожидаясь записи на диск.
+  const handleThemeChange = (next: Theme): void => {
+    setTheme(next);
+    applyTheme(next);
+    const currentDb = dbRef.current;
+    if (currentDb !== null) void saveTheme(currentDb, next).catch(() => undefined);
   };
   // Скроллер ленты: окно `.list__scroll` (поиск и фильтры висят над ним) —
   // от него зависят и липкие заголовки дат, и сентинел инфинити-скролла.
@@ -153,6 +163,14 @@ export function App(): ReactElement {
         void loadSettings(db)
           .then((stored) => {
             if (!isCancelled()) setSettings(stored);
+          })
+          .catch(() => undefined);
+        // Тема оформления: читаем и сразу применяем к документу.
+        void loadTheme(db)
+          .then((stored) => {
+            if (isCancelled()) return;
+            setTheme(stored);
+            applyTheme(stored);
           })
           .catch(() => undefined);
         await init(repo);
@@ -490,6 +508,23 @@ export function App(): ReactElement {
               aria-labelledby="tab-settings"
               className="settings"
             >
+              <section className="ml-panel" aria-label="Тема оформления">
+                <p className="ml-panel__title">Тема оформления</p>
+                <p className="ml-panel__text">
+                  {theme === 'dark' ? 'Включена тёмная тема' : 'Включена светлая тема'}
+                </p>
+                <div className="ml-panel__actions">
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      handleThemeChange(theme === 'dark' ? 'light' : 'dark');
+                    }}
+                  >
+                    {theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
+                  </button>
+                </div>
+              </section>
               <MlPanel
                 consent={consent}
                 sizeLabel={PACK_SIZE_LABEL}

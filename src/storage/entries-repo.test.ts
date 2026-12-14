@@ -87,6 +87,50 @@ describe('createEntriesRepo — CRUD', () => {
     db.close();
   });
 
+  it('сохраняет ссылки, людей, ситуации и цели при создании', async () => {
+    const { db, repo } = await setup();
+
+    const entry = await repo.create({
+      links: ['https://example.com/post'],
+      people: ['Аня', 'Борис'],
+      situations: ['работа'],
+      goals: ['спорт'],
+    });
+
+    expect(entry.links).toEqual(['https://example.com/post']);
+    expect(entry.people).toEqual(['Аня', 'Борис']);
+    expect(entry.situations).toEqual(['работа']);
+    expect(entry.goals).toEqual(['спорт']);
+    expect(await repo.get(entry.id)).toEqual(entry);
+    db.close();
+  });
+
+  it('update заменяет теги и ссылки, включая очистку до пустого массива', async () => {
+    const { db, repo } = await setup();
+    const entry = await repo.create({ people: ['Аня'], goals: ['спорт'] });
+
+    const updated = await repo.update(entry.id, {
+      people: ['Аня', 'Борис'],
+      goals: [],
+      links: ['https://a.example/page'],
+    });
+
+    expect(updated?.people).toEqual(['Аня', 'Борис']);
+    expect(updated?.goals).toEqual([]);
+    expect(updated?.links).toEqual(['https://a.example/page']);
+    db.close();
+  });
+
+  it('update без новых полей сохраняет прежние теги', async () => {
+    const { db, repo } = await setup();
+    const entry = await repo.create({ situations: ['дорога'] });
+
+    const updated = await repo.update(entry.id, { title: 'новое' });
+
+    expect(updated?.situations).toEqual(['дорога']);
+    db.close();
+  });
+
   it('update неизвестного id возвращает undefined и ничего не создаёт', async () => {
     const { db, repo } = await setup();
     expect(await repo.update('нет-такой', { title: 'x' })).toBeUndefined();

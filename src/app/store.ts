@@ -16,6 +16,10 @@ export interface EntryPatch {
   title?: string;
   mood?: Mood | null;
   doc?: TipTapDoc;
+  links?: string[];
+  people?: string[];
+  situations?: string[];
+  goals?: string[];
   analysis?: Analysis;
 }
 

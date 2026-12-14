@@ -3,6 +3,8 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { Analysis, Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
+import { LinksField } from '@/features/editor/LinksField';
+import { TagField } from '@/features/editor/TagField';
 import { MoodHint } from '@/features/insights/MoodHint';
 import { useMoodHint } from '@/features/insights/useMoodHint';
 import { MoodPicker } from '@/features/mood/MoodPicker';
@@ -25,6 +27,10 @@ export interface EntryEditorPatch {
   title?: string;
   mood?: Mood | null;
   doc?: TipTapDoc;
+  links?: string[];
+  people?: string[];
+  situations?: string[];
+  goals?: string[];
   analysis?: Analysis;
 }
 
@@ -113,6 +119,11 @@ export function EntryEditor({
 }: EntryEditorProps): ReactElement {
   const [title, setTitle] = useState(entry.title);
   const [mood, setMood] = useState<Mood | null>(entry.mood);
+  // Мета записи (diploma-2020:R1,R11-12,R34-35): ссылки, люди, ситуации, цели.
+  const [links, setLinks] = useState<string[]>(entry.links ?? []);
+  const [people, setPeople] = useState<string[]>(entry.people ?? []);
+  const [situations, setSituations] = useState<string[]>(entry.situations ?? []);
+  const [goals, setGoals] = useState<string[]>(entry.goals ?? []);
   // `idle` — ничего не показываем: «Сохранено» на старте не сообщает ничего нового
   // локальному дневнику (TFD-1.26). Статус появляется только по делу.
   const [status, setStatus] = useState<'idle' | 'pending' | 'saved'>('idle');
@@ -275,6 +286,40 @@ export function EntryEditor({
           }}
         />
       ) : null}
+
+      <div className="editor__meta">
+        <LinksField
+          value={links}
+          onChange={(next) => {
+            setLinks(next);
+            schedule({ links: next });
+          }}
+        />
+        <TagField
+          label="Люди"
+          value={people}
+          onChange={(next) => {
+            setPeople(next);
+            schedule({ people: next });
+          }}
+        />
+        <TagField
+          label="Ситуации"
+          value={situations}
+          onChange={(next) => {
+            setSituations(next);
+            schedule({ situations: next });
+          }}
+        />
+        <TagField
+          label="Цели"
+          value={goals}
+          onChange={(next) => {
+            setGoals(next);
+            schedule({ goals: next });
+          }}
+        />
+      </div>
 
       <div className="toolbar" role="toolbar" aria-label="Форматирование">
         {ACTIONS.map((action) => (

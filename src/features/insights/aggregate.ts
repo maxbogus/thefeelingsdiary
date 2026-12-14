@@ -1,5 +1,5 @@
 import type { Entry, Mood } from '@/entities/entry/schema';
-import { groupByMonth, groupByYear } from '@/entities/entry/group';
+import { groupByDay, groupByMonth, groupByYear } from '@/entities/entry/group';
 
 /**
  * Агрегация настроения по периодам (TFD-2.13).
@@ -78,4 +78,115 @@ export function monthlyMood(entries: readonly Entry[]): PeriodMood[] {
 /** Настроение по годам. Порядок периодов — как у `groupByYear`. */
 export function yearlyMood(entries: readonly Entry[]): PeriodMood[] {
   return groupByYear(entries).map((group) => toPeriodMood(group.key, group.label, group.entries));
+}
+
+/** Агрегат по свободному тегу (человек/ситуация/цель). */
+export interface TagMood {
+  readonly tag: string;
+  readonly mood: Mood | null;
+  readonly counts: MoodCounts;
+  readonly total: number;
+}
+
+/** Селектор тегов из записи: `people`, `situations` или `goals`. */
+export type TagSelector = (entry: Entry) => readonly string[] | undefined;
+
+/**
+ * Настроение по тегам (люди/ситуации/цели).
+ *
+ * Для каждого тега — доминирующее настроение и счётчики среди записей, где он
+ * встречается. Один и тот же тег внутри записи не считается дважды. Сортировка:
+ * по числу записей (убыв.), затем по алфавиту (ru). Записи без тегов не участвуют.
+ */
+export function moodByTag(entries: readonly Entry[], select: TagSelector): TagMood[] {
+  const groups = new Map<string, Entry[]>();
+  for (const entry of entries) {
+    const tags = select(entry);
+    if (tags === undefined) continue;
+    const seen = new Set<string>();
+    for (const raw of tags) {
+      const tag = raw.trim();
+      if (tag === '' || seen.has(tag)) continue;
+      seen.add(tag);
+      const bucket = groups.get(tag);
+      if (bucket === undefined) groups.set(tag, [entry]);
+      else bucket.push(entry);
+    }
+  }
+
+  return [...groups.entries()]
+    .map(([tag, group]) => {
+      const counts = moodCounts(group);
+      return { tag, mood: dominantMood(counts), counts, total: group.length };
+    })
+    .sort((left, right) => right.total - left.total || left.tag.localeCompare(right.tag, 'ru'));
+}
+
+/** Настроение по дню (для календаря и «года в пикселях»). */
+export interface DayMood {
+  /** `YYYY-MM-DD` по локальной дате. */
+  readonly key: string;
+  readonly mood: Mood | null;
+  readonly counts: MoodCounts;
+  readonly total: number;
+}
+
+/**
+ * Настроение по дням. Записи с некорректной датой (`unknown`) пропускаются —
+ * для сетки календаря у них нет клетки.
+ */
+export function dailyMood(entries: readonly Entry[]): DayMood[] {
+  return groupByDay(entries)
+    .filter((group) => group.key !== 'unknown')
+    .map((group) => {
+      const counts = moodCounts(group.entries);
+      return { key: group.key, mood: dominantMood(counts), counts, total: group.entries.length };
+    });
+}
+
+const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const;
+
+/** Настроение по дню недели (понедельник → воскресенье). */
+export interface WeekdayMood {
+  /** 0 — понедельник … 6 — воскресенье. */
+  readonly weekday: number;
+  readonly label: string;
+  readonly mood: Mood | null;
+  readonly counts: MoodCounts;
+  readonly total: number;
+}
+
+/** Распределение настроения по дню недели (локальная дата; Пн = 0). */
+export function weekdayMood(entries: readonly Entry[]): WeekdayMood[] {
+  const buckets: Entry[][] = Array.from({ length: 7 }, () => []);
+  for (const entry of entries) {
+    const when = new Date(entry.createdAt);
+    if (Number.isNaN(when.getTime())) continue;
+    // JS: 0 = воскресенье; сдвигаем к Пн = 0.
+    const index = (when.getDay() + 6) % 7;
+    buckets[index]?.push(entry);
+  }
+
+  return buckets.map((group, weekday) => {
+    const counts = moodCounts(group);
+    return {
+      weekday,
+      label: WEEKDAYS[weekday] ?? '',
+      mood: dominantMood(counts),
+      counts,
+      total: group.length,
+    };
+  });
+}
+
+/**
+ * Записи в диапазоне [from, to] включительно по локальной дате. Некорректные
+ * даты отбрасываются. Используется гибкой аналитикой по произвольному периоду.
+ */
+export function filterByPeriod(entries: readonly Entry[], from: Date, to: Date): Entry[] {
+  return entries.filter((entry) => {
+    const when = new Date(entry.createdAt);
+    const time = when.getTime();
+    return !Number.isNaN(time) && when >= from && when <= to;
+  });
 }

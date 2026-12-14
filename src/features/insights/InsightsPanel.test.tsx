@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { emptyDoc, type Entry, type Mood } from '@/entities/entry/schema';
 import { InsightsPanel } from '@/features/insights/InsightsPanel';
@@ -41,5 +41,38 @@ describe('InsightsPanel (TFD-2.13)', () => {
 
     expect(screen.getAllByText('Без настроения').length).toBeGreaterThan(0);
     expect(screen.getAllByText('1 запись')).toHaveLength(2);
+  });
+
+  it('секции анализа сворачиваются и разворачиваются (details/summary)', () => {
+    const entries = [makeEntry('a', localIso(2026, 11, 7), 'good')];
+    const { container } = render(<InsightsPanel entries={entries} />);
+
+    const details = container.querySelector('details.insights__section');
+    expect(details).not.toBeNull();
+    expect(details?.hasAttribute('open')).toBe(true);
+
+    const summary = details?.querySelector('summary');
+    expect(summary).not.toBeNull();
+    if (summary !== null && summary !== undefined) fireEvent.click(summary);
+    expect(details?.hasAttribute('open')).toBe(false);
+  });
+
+  it('год в пикселях: фиксированные 31 клетки, февраль невисокосного — 28 + 3 пустых', () => {
+    const entries = [makeEntry('a', localIso(2023, 1, 10), 'good')];
+    const { container } = render(<InsightsPanel entries={entries} />);
+
+    const feb = container.querySelectorAll('.pixels__row')[1];
+    expect(feb).toBeDefined();
+    expect(feb?.querySelectorAll('.pixels__cell').length).toBe(31);
+    expect(feb?.querySelectorAll('.pixels__cell--empty').length).toBe(3);
+  });
+
+  it('год в пикселях: високосный год — февраль 29 дней (2 пустых слота)', () => {
+    const entries = [makeEntry('a', localIso(2024, 1, 10), 'good')];
+    const { container } = render(<InsightsPanel entries={entries} />);
+
+    const feb = container.querySelectorAll('.pixels__row')[1];
+    expect(feb?.querySelectorAll('.pixels__cell').length).toBe(31);
+    expect(feb?.querySelectorAll('.pixels__cell--empty').length).toBe(2);
   });
 });

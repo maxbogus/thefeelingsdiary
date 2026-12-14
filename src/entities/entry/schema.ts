@@ -94,6 +94,17 @@ export const EntrySchema = z.object({
   mood: MoodSchema.nullable(),
   doc: TipTapDocSchema,
   text: z.string(),
+  /**
+   * Ссылки на внешние ресурсы (фото, аудио, статья). URL, без бинарных
+   * вложений — не тянет за собой схему/квоту/экспорт файлов (diploma-2020:R1).
+   */
+  links: z.array(z.url()).optional(),
+  /** Люди, привязанные к записи (свободные теги, diploma-2020:R11-12). */
+  people: z.array(z.string().trim().min(1)).optional(),
+  /** Ситуации, привязанные к записи (свободные теги, diploma-2020:R11-12). */
+  situations: z.array(z.string().trim().min(1)).optional(),
+  /** Цели, к которым относится запись (свободные теги, diploma-2020:R34-35). */
+  goals: z.array(z.string().trim().min(1)).optional(),
   legacyId: z.number().int().optional(),
   legacyCreated: z.string().optional(),
   analysis: AnalysisSchema.optional(),

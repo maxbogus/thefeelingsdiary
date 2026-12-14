@@ -44,6 +44,11 @@ export function buildDiaryMarkdown(
       lines.push(`**${heading}**`, '');
       if (entry.mood !== null) lines.push(`_Настроение: ${MOOD_LABELS[entry.mood]}_`, '');
 
+      // Ссылки записи (diploma-2020:R1) — отдельными строками, без бинарных файлов.
+      if (entry.links !== undefined && entry.links.length > 0) {
+        lines.push(entry.links.map((link) => `- [${link}](${link})`).join('\n'), '');
+      }
+
       const text = entry.text.trim();
       if (text !== '') lines.push(text, '');
       lines.push('---', '');
