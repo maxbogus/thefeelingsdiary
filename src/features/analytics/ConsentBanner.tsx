@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { t } from '@/i18n';
 
 /**
  * Баннер согласия на статистику (ADR-007). Показывается один раз, пока
@@ -12,17 +13,14 @@ export interface ConsentBannerProps {
 
 export function ConsentBanner({ onAccept, onDecline }: ConsentBannerProps): ReactElement {
   return (
-    <section className="banner consent" role="region" aria-label="Согласие на статистику">
-      <p className="consent__text">
-        Помочь считать посещения? Подключим обезличенную статистику (Яндекс.Метрика) — только с
-        вашего согласия. Записи дневника и анализ никуда не отправляются.
-      </p>
+    <section className="banner consent" role="region" aria-label={t('consent.analytics.aria')}>
+      <p className="consent__text">{t('consent.analytics.text')}</p>
       <div className="consent__actions">
         <button type="button" className="button" onClick={onAccept}>
-          Разрешить
+          {t('consent.analytics.accept')}
         </button>
         <button type="button" className="link" onClick={onDecline}>
-          Спасибо, без статистики
+          {t('consent.analytics.decline')}
         </button>
       </div>
     </section>

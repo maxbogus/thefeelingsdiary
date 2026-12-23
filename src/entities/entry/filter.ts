@@ -1,5 +1,6 @@
 import { entryMatchesQuery, normalizeQuery } from '@/entities/entry/search';
 import type { Entry, Mood } from '@/entities/entry/schema';
+import { t } from '@/i18n';
 
 /**
  * Фильтр списка записей (TFD-1.31).
@@ -35,11 +36,18 @@ export interface EntryFilter {
 /** Фильтр без ограничений: «Сбросить» возвращает именно этот объект. */
 export const EMPTY_FILTER: EntryFilter = { moods: [], period: 'all' };
 
-export const PERIOD_LABELS: Readonly<Record<PeriodFilter, string>> = {
-  all: 'Всё время',
-  month: 'Этот месяц',
-  year: 'Этот год',
+const PERIOD_KEYS: Readonly<
+  Record<PeriodFilter, 'filter.period.all' | 'filter.period.month' | 'filter.period.year'>
+> = {
+  all: 'filter.period.all',
+  month: 'filter.period.month',
+  year: 'filter.period.year',
 };
+
+/** Подпись периода фильтра по текущей локали. */
+export function periodLabel(period: PeriodFilter): string {
+  return t(PERIOD_KEYS[period]);
+}
 
 /**
  * Активен ли фильтр.

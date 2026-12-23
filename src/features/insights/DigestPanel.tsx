@@ -1,6 +1,8 @@
 import { useMemo, type ReactElement } from 'react';
 import type { Entry } from '@/entities/entry/schema';
 import { buildDigest, type DigestTrend } from '@/features/insights/digest';
+import { moodLabel } from '@/features/mood/moods';
+import { t } from '@/i18n';
 
 /**
  * Панель «Дайджест» (TFD-2.8).
@@ -16,17 +18,13 @@ export interface DigestPanelProps {
   readonly now?: Date;
 }
 
-const MOOD_ROWS = [
-  { key: 'good', label: 'Хорошо' },
-  { key: 'normal', label: 'Нормально' },
-  { key: 'terrible', label: 'Плохо' },
-  { key: 'unset', label: 'Без настроения' },
-] as const;
-
-const TREND_LABELS: Record<DigestTrend['direction'], string> = {
-  up: 'настроение растёт',
-  down: 'настроение снижается',
-  flat: 'настроение ровное',
+const TREND_KEYS: Record<
+  DigestTrend['direction'],
+  'digest.trend.up' | 'digest.trend.down' | 'digest.trend.flat'
+> = {
+  up: 'digest.trend.up',
+  down: 'digest.trend.down',
+  flat: 'digest.trend.flat',
 };
 
 export function DigestPanel({ entries, now }: DigestPanelProps): ReactElement {
@@ -34,20 +32,29 @@ export function DigestPanel({ entries, now }: DigestPanelProps): ReactElement {
     () => buildDigest(entries, now === undefined ? {} : { now }),
     [entries, now],
   );
+  const moodRows = [
+    { key: 'good' as const, label: moodLabel('good') },
+    { key: 'normal' as const, label: moodLabel('normal') },
+    { key: 'terrible' as const, label: moodLabel('terrible') },
+    { key: 'unset' as const, label: t('mood.none') },
+  ];
 
   return (
-    <details className="ml-panel digest" aria-label="Дайджест">
-      <summary className="ml-panel__title">Дайджест за неделю</summary>
+    <details className="ml-panel digest" aria-label={t('digest.aria')}>
+      <summary className="ml-panel__title">{t('digest.summaryTitle')}</summary>
       {digest.empty ? (
-        <p className="ml-panel__text">За последние 30 дней записей нет.</p>
+        <p className="ml-panel__text">{t('digest.empty')}</p>
       ) : (
         <>
           <p className="ml-panel__text">
-            Записано за 7 дней: {digest.week.total} · серия {digest.streakDays} дн. подряд
+            {t('digest.weekLine', {
+              total: digest.week.total,
+              streak: digest.streakDays,
+            })}
           </p>
           <table className="digest__table">
             <tbody>
-              {MOOD_ROWS.map((row) => (
+              {moodRows.map((row) => (
                 <tr key={row.key}>
                   <th scope="row">{row.label}</th>
                   <td>{digest.week.moodCounts[row.key]}</td>
@@ -56,13 +63,18 @@ export function DigestPanel({ entries, now }: DigestPanelProps): ReactElement {
             </tbody>
           </table>
           <p className="ml-panel__text">
-            Средняя длина: {Math.round(digest.week.avgLength)} симв. ·{' '}
-            {TREND_LABELS[digest.trend.direction]}
+            {t('digest.avgLine', {
+              avg: Math.round(digest.week.avgLength),
+              trend: t(TREND_KEYS[digest.trend.direction]),
+            })}
           </p>
           {digest.themes.length > 0 ? (
             <p className="ml-panel__text">
-              Частые темы:{' '}
-              {digest.themes.map((theme) => `${theme.ngram} (${String(theme.count)})`).join(', ')}
+              {t('digest.themes', {
+                themes: digest.themes
+                  .map((theme) => `${theme.ngram} (${String(theme.count)})`)
+                  .join(', '),
+              })}
             </p>
           ) : null}
         </>

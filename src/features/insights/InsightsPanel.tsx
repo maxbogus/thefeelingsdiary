@@ -2,7 +2,9 @@ import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import type { Entry, Mood } from '@/entities/entry/schema';
 import type { Tag } from '@/entities/tag/schema';
 import { ghostAcceptance, tagCoverage, topTags, type GhostStats } from '@/entities/tag/usage';
-import { MOOD_LABELS } from '@/features/mood/moods';
+import { moodLabel } from '@/features/mood/moods';
+import { plural, t, type MessageKey } from '@/i18n';
+import { getLocale } from '@/i18n/locale';
 import {
   dailyMood,
   filterByPeriod,
@@ -32,23 +34,28 @@ export interface InsightsPanelProps {
   readonly ghostStats?: GhostStats;
 }
 
-/** Русская форма «запись» для числа записей периода. */
+/** Форма «запись» для числа записей периода (по правилам локали). */
 function entriesLabel(total: number): string {
-  const mod10 = total % 10;
-  const mod100 = total % 100;
-  if (mod10 === 1 && mod100 !== 11) return `${String(total)} запись`;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${String(total)} записи`;
-  return `${String(total)} записей`;
+  return plural(total, {
+    one: t('insights.entries.one'),
+    few: t('insights.entries.few'),
+    many: t('insights.entries.many'),
+    other: t('insights.entries.other'),
+  });
 }
 
 function MoodBadge({ mood }: { readonly mood: Mood | null }): ReactElement {
   if (mood === null) {
-    return <span className="insights__mood insights__mood--none">Без настроения</span>;
+    return (
+      <span className="insights__mood insights__mood--none" data-mood="none">
+        {t('mood.none')}
+      </span>
+    );
   }
   return (
-    <span className={`insights__mood insights__mood--${mood}`}>
+    <span className={`insights__mood insights__mood--${mood}`} data-mood={mood}>
       <span className="insights__dot" aria-hidden="true" />
-      {MOOD_LABELS[mood]}
+      {moodLabel(mood)}
     </span>
   );
 }
@@ -56,11 +63,13 @@ function MoodBadge({ mood }: { readonly mood: Mood | null }): ReactElement {
 function PeriodRow({ period }: { readonly period: PeriodMood }): ReactElement {
   const { counts } = period;
   const breakdown = [
-    `${MOOD_LABELS.good.toLowerCase()} ${String(counts.good)}`,
-    `${MOOD_LABELS.normal.toLowerCase()} ${String(counts.normal)}`,
-    `${MOOD_LABELS.terrible.toLowerCase()} ${String(counts.terrible)}`,
+    `${moodLabel('good').toLowerCase()} ${String(counts.good)}`,
+    `${moodLabel('normal').toLowerCase()} ${String(counts.normal)}`,
+    `${moodLabel('terrible').toLowerCase()} ${String(counts.terrible)}`,
   ];
-  if (counts.unset > 0) breakdown.push(`без настроения ${String(counts.unset)}`);
+  if (counts.unset > 0) {
+    breakdown.push(`${t('insights.breakdown.unset')} ${String(counts.unset)}`);
+  }
 
   return (
     <li className="insights__row">
@@ -76,12 +85,12 @@ function PeriodRow({ period }: { readonly period: PeriodMood }): ReactElement {
 
 type PeriodOption = 'month' | 'quarter' | 'half' | 'year' | 'all';
 
-const PERIOD_OPTIONS: readonly { value: PeriodOption; label: string }[] = [
-  { value: 'month', label: 'Месяц' },
-  { value: 'quarter', label: '3 месяца' },
-  { value: 'half', label: 'Полгода' },
-  { value: 'year', label: 'Год' },
-  { value: 'all', label: 'Всё время' },
+const PERIOD_OPTIONS: readonly { value: PeriodOption; labelKey: MessageKey }[] = [
+  { value: 'month', labelKey: 'insights.period.month' },
+  { value: 'quarter', labelKey: 'insights.period.quarter' },
+  { value: 'half', labelKey: 'insights.period.half' },
+  { value: 'year', labelKey: 'insights.period.year' },
+  { value: 'all', labelKey: 'insights.period.all' },
 ];
 
 /** Начало периода относительно `now`; `all` — с начала времён. */
@@ -111,7 +120,7 @@ function MoodDonut({ counts }: { readonly counts: MoodCounts }): ReactElement {
   const total = segments.reduce((sum, item) => sum + item.value, 0);
 
   if (total === 0) {
-    return <p className="ml-panel__text">Нет данных за выбранный период.</p>;
+    return <p className="ml-panel__text">{t('insights.donut.empty')}</p>;
   }
 
   const radius = 40;
@@ -124,7 +133,7 @@ function MoodDonut({ counts }: { readonly counts: MoodCounts }): ReactElement {
         viewBox="0 0 100 100"
         className="analytics__donut"
         role="img"
-        aria-label="Доли настроения"
+        aria-label={t('insights.donut.aria')}
       >
         <circle
           cx="50"
@@ -158,20 +167,20 @@ function MoodDonut({ counts }: { readonly counts: MoodCounts }): ReactElement {
       </svg>
       <ul className="analytics__legend">
         <li>
-          <span className="analytics__swatch analytics__swatch--good" /> {MOOD_LABELS.good}{' '}
+          <span className="analytics__swatch analytics__swatch--good" /> {moodLabel('good')}{' '}
           {counts.good}
         </li>
         <li>
-          <span className="analytics__swatch analytics__swatch--normal" /> {MOOD_LABELS.normal}{' '}
+          <span className="analytics__swatch analytics__swatch--normal" /> {moodLabel('normal')}{' '}
           {counts.normal}
         </li>
         <li>
-          <span className="analytics__swatch analytics__swatch--terrible" /> {MOOD_LABELS.terrible}{' '}
+          <span className="analytics__swatch analytics__swatch--terrible" /> {moodLabel('terrible')}{' '}
           {counts.terrible}
         </li>
         {counts.unset > 0 ? (
           <li>
-            <span className="analytics__swatch analytics__swatch--none" /> Без настроения{' '}
+            <span className="analytics__swatch analytics__swatch--none" /> {t('mood.none')}{' '}
             {counts.unset}
           </li>
         ) : null}
@@ -186,7 +195,7 @@ function WeekdayBars({ entries }: { readonly entries: readonly Entry[] }): React
   const max = Math.max(1, ...data.map((item) => item.total));
 
   return (
-    <div className="weekday-bars" role="img" aria-label="Настроение по дням недели">
+    <div className="weekday-bars" role="img" aria-label={t('insights.weekday.aria')}>
       {data.map((item) => (
         <div key={item.weekday} className="weekday-bars__col">
           <div
@@ -201,20 +210,10 @@ function WeekdayBars({ entries }: { readonly entries: readonly Entry[] }): React
   );
 }
 
-const MONTH_SHORT = [
-  'Янв',
-  'Фев',
-  'Мар',
-  'Апр',
-  'Май',
-  'Июн',
-  'Июл',
-  'Авг',
-  'Сен',
-  'Окт',
-  'Ноя',
-  'Дек',
-];
+const MONTH_SHORT: Record<'ru' | 'en', readonly string[]> = {
+  ru: ['Янв', 'Фев', 'Мар', 'Апр', 'Май', 'Июн', 'Июл', 'Авг', 'Сен', 'Окт', 'Ноя', 'Дек'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+};
 const pad2 = (value: number): string => String(value).padStart(2, '0');
 
 /** Число дней в месяце с учётом високосного года (февраль 28/29). */
@@ -245,9 +244,9 @@ function YearInPixels({
     <div
       className="pixels"
       role="img"
-      aria-label={`Год в пикселях, ${String(year)}${leap ? ' (високосный)' : ''}`}
+      aria-label={`${t('insights.year.aria', { year })}${leap ? t('insights.year.leap') : ''}`}
     >
-      {MONTH_SHORT.map((label, month) => {
+      {MONTH_SHORT[getLocale()].map((label, month) => {
         const days = daysInMonth(year, month);
         return (
           <div key={label} className="pixels__row">
@@ -299,13 +298,15 @@ function TagList({ items }: { readonly items: readonly TagMood[] }): ReactElemen
  */
 function Section({
   title,
+  testId,
   children,
 }: {
   readonly title: string;
+  readonly testId: string;
   readonly children: ReactNode;
 }): ReactElement {
   return (
-    <details className="insights__section" open>
+    <details className="insights__section" data-testid={testId} open>
       <summary className="insights__section-summary">
         <h3 className="insights__heading">{title}</h3>
       </summary>
@@ -358,25 +359,21 @@ export function InsightsPanel({
 
   if (entries.length === 0) {
     return (
-      <section className="ml-panel insights" aria-label="Анализ настроения">
-        <p className="ml-panel__title">Анализ настроения</p>
-        <p className="ml-panel__text">
-          Записей пока нет — как только появятся, здесь будет настроение месяцев и лет.
-        </p>
+      <section className="ml-panel insights" aria-label={t('insights.title')}>
+        <p className="ml-panel__title">{t('insights.title')}</p>
+        <p className="ml-panel__text">{t('insights.empty')}</p>
       </section>
     );
   }
 
   return (
-    <section className="ml-panel insights" aria-label="Анализ настроения">
-      <p className="ml-panel__title">Анализ настроения</p>
-      <p className="ml-panel__text">
-        Настроение периода — самое частое среди записей. Всего записей: {entries.length}.
-      </p>
+    <section className="ml-panel insights" aria-label={t('insights.title')}>
+      <p className="ml-panel__title">{t('insights.title')}</p>
+      <p className="ml-panel__text">{t('insights.lead', { total: entries.length })}</p>
 
-      <Section title="Настроение за период">
+      <Section title={t('insights.section.period')} testId="insights-period">
         <label className="period-select">
-          <span className="period-select__label">Период</span>
+          <span className="period-select__label">{t('insights.period.label')}</span>
           <select
             value={period}
             onChange={(event) => {
@@ -385,7 +382,7 @@ export function InsightsPanel({
           >
             {PERIOD_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {t(option.labelKey)}
               </option>
             ))}
           </select>
@@ -393,15 +390,15 @@ export function InsightsPanel({
         <MoodDonut counts={periodCounts} />
       </Section>
 
-      <Section title="По дням недели">
+      <Section title={t('insights.section.weekdays')} testId="insights-weekdays">
         <WeekdayBars entries={entries} />
       </Section>
 
-      <Section title="Год в пикселях">
+      <Section title={t('insights.section.yearPixels')} testId="insights-year-pixels">
         <YearInPixels entries={entries} year={latestYear} />
       </Section>
 
-      <Section title="По годам">
+      <Section title={t('insights.section.years')} testId="insights-years">
         <ul className="insights__list">
           {years.map((periodItem) => (
             <PeriodRow key={periodItem.key} period={periodItem} />
@@ -409,7 +406,7 @@ export function InsightsPanel({
         </ul>
       </Section>
 
-      <Section title="По месяцам">
+      <Section title={t('insights.section.months')} testId="insights-months">
         <ul className="insights__list">
           {months.map((periodItem) => (
             <PeriodRow key={periodItem.key} period={periodItem} />
@@ -418,13 +415,13 @@ export function InsightsPanel({
       </Section>
 
       {tagMoods.length > 0 ? (
-        <Section title="По тегам">
+        <Section title={t('insights.section.tags')} testId="insights-tags">
           <TagList items={tagMoods} />
         </Section>
       ) : null}
 
       {tagsTop.length > 0 ? (
-        <Section title="Топ тегов">
+        <Section title={t('insights.section.topTags')} testId="insights-top-tags">
           <ul className="insights__list">
             {tagsTop.map((item) => (
               <li key={item.key} className="insights__row">
@@ -436,18 +433,20 @@ export function InsightsPanel({
         </Section>
       ) : null}
 
-      <Section title="Метрики тегов">
+      <Section title={t('insights.section.tagMetrics')} testId="insights-tag-metrics">
         <ul className="insights__list">
           <li className="insights__row">
-            <span>Записей с тегом</span>
-            <span>{`${String(coverage.withTags)} из ${String(coverage.total)}`}</span>
+            <span>{t('insights.metrics.withTag')}</span>
+            <span>
+              {t('insights.metrics.of', { part: coverage.withTags, total: coverage.total })}
+            </span>
           </li>
           <li className="insights__row">
-            <span>Подтверждено подсказок</span>
+            <span>{t('insights.metrics.confirmed')}</span>
             <span>
               {acceptance === null
                 ? '—'
-                : `${String(Math.round(acceptance * 100))}% (${String(ghostStats.confirmed)} из ${String(ghostStats.confirmed + ghostStats.rejected)})`}
+                : `${String(Math.round(acceptance * 100))}% (${t('insights.metrics.of', { part: ghostStats.confirmed, total: ghostStats.confirmed + ghostStats.rejected })})`}
             </span>
           </li>
         </ul>

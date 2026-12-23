@@ -1,6 +1,7 @@
 import { useState, type ReactElement } from 'react';
 import { parseLegacyPayload, type LegacyReadResult } from '@/features/migration/legacy-source';
 import { buildMigrationPlan, type MigrationPlan } from '@/features/migration/migrate';
+import { t } from '@/i18n';
 
 /**
  * Экран миграции (TFD-1.4, TFD-1.16).
@@ -46,7 +47,7 @@ export function MigrationScreen({
       setSource(null);
       setPlan(null);
       setIssues(result.issues);
-      setMessage(result.status === 'empty' ? 'В этом браузере нет старых записей.' : null);
+      setMessage(result.status === 'empty' ? t('migrate.noLegacy') : null);
       return;
     }
 
@@ -63,7 +64,7 @@ export function MigrationScreen({
       await operation();
       setMessage(success);
     } catch (error) {
-      setMessage(error instanceof Error ? error.message : 'Не удалось выполнить операцию');
+      setMessage(error instanceof Error ? error.message : t('migrate.operationFailed'));
     } finally {
       setBusy(false);
     }
@@ -73,27 +74,24 @@ export function MigrationScreen({
 
   return (
     <main className="migration">
-      <h1 className="migration__title">Перенос старого дневника</h1>
+      <h1 className="migration__title">{t('migrate.title')}</h1>
 
       {foreignOrigin ? (
         <p className="banner">
-          Вы открыли дневник по другому адресу. Старые записи живут на{' '}
-          <code>https://thefeelingsdiary.ru</code> — откройте его, выполните в консоли{' '}
-          <code>copy(localStorage.getItem(&apos;entries&apos;))</code> и вставьте строку ниже.
-          Данные никуда не отправляются.
+          {t('migrate.foreign.part1')} <code>https://thefeelingsdiary.ru</code>{' '}
+          {t('migrate.foreign.part2')} <code>copy(localStorage.getItem(&apos;entries&apos;))</code>{' '}
+          {t('migrate.foreign.part3')}
         </p>
       ) : null}
 
       {plan === null ? (
         <>
           <p className="migration__lead">
-            {source !== null
-              ? 'Найдены старые записи. Покажем, что будет перенесено.'
-              : 'Вставьте JSON из старого дневника или выберите файл.'}
+            {source !== null ? t('migrate.foundLegacy') : t('migrate.pasteJson')}
           </p>
 
           <label className="field">
-            <span className="field__label">JSON из localStorage[&quot;entries&quot;]</span>
+            <span className="field__label">{t('migrate.jsonLabel')}</span>
             <textarea
               className="field__input"
               rows={6}
@@ -114,10 +112,10 @@ export function MigrationScreen({
                 prepare(parseLegacyPayload(rawInput));
               }}
             >
-              Проверить и показать отчёт
+              {t('migrate.checkReport')}
             </button>
             <label className="button button--ghost">
-              Выбрать файл
+              {t('migrate.chooseFile')}
               <input
                 type="file"
                 accept="application/json,.json,.txt"
@@ -133,12 +131,12 @@ export function MigrationScreen({
               />
             </label>
             <button type="button" className="link" onClick={onClose}>
-              Пропустить
+              {t('migrate.skip')}
             </button>
           </div>
 
           {issues.length > 0 ? (
-            <ul className="issues" aria-label="Проблемы с данными">
+            <ul className="issues" aria-label={t('migrate.issuesAria')}>
               {issues.slice(0, 6).map((issue) => (
                 <li key={issue}>{issue}</li>
               ))}
@@ -148,25 +146,29 @@ export function MigrationScreen({
       ) : (
         <>
           <p className="migration__summary">
-            Всего: <strong>{plan.report.total}</strong> · к переносу:{' '}
-            <strong>{plan.report.ready}</strong> · уже перенесено:{' '}
-            <strong>{plan.report.alreadyMigrated}</strong> · с форматированием:{' '}
-            <strong>{plan.report.withFormatting}</strong> · требуют внимания:{' '}
-            <strong>{plan.report.needsAttention}</strong>
+            {t('migrate.summary.total')} <strong>{plan.report.total}</strong> ·{' '}
+            {t('migrate.summary.ready')} <strong>{plan.report.ready}</strong> ·{' '}
+            {t('migrate.summary.already')} <strong>{plan.report.alreadyMigrated}</strong> ·{' '}
+            {t('migrate.summary.formatting')} <strong>{plan.report.withFormatting}</strong> ·{' '}
+            {t('migrate.summary.attention')} <strong>{plan.report.needsAttention}</strong>
           </p>
 
-          <ul className="preview" aria-label="Предпросмотр переноса">
+          <ul className="preview" aria-label={t('migrate.previewAria')}>
             {plan.items.slice(0, PREVIEW_COUNT).map((item) => (
               <li key={`${String(item.legacyIndex)}-${item.title}`} className="preview__item">
-                <p className="preview__title">{item.title === '' ? 'Без названия' : item.title}</p>
-                <p className="preview__text">
-                  <span className="preview__label">было:</span> {clip(item.plaintext)}
+                <p className="preview__title">
+                  {item.title === '' ? t('list.untitledTitle') : item.title}
                 </p>
                 <p className="preview__text">
-                  <span className="preview__label">стало:</span> {clip(item.entry?.text ?? '')}
+                  <span className="preview__label">{t('migrate.preview.before')}</span>{' '}
+                  {clip(item.plaintext)}
+                </p>
+                <p className="preview__text">
+                  <span className="preview__label">{t('migrate.preview.after')}</span>{' '}
+                  {clip(item.entry?.text ?? '')}
                 </p>
                 <p className="preview__meta">
-                  статус: {item.status}
+                  {t('migrate.preview.status', { status: item.status })}
                   {item.issues.length > 0 ? ` · ${item.issues.join(', ')}` : ''}
                 </p>
               </li>
@@ -179,30 +181,29 @@ export function MigrationScreen({
               className="button"
               disabled={busy || ready === 0}
               onClick={() => {
-                void run(() => onApply(plan), `Перенесено записей: ${String(ready)}`);
+                void run(() => onApply(plan), t('migrate.migratedNotice', { count: ready }));
               }}
             >
-              {ready === 0 ? 'Нечего переносить' : `Перенести ${String(ready)}`}
+              {ready === 0
+                ? t('migrate.nothingToMigrate')
+                : t('migrate.migrateCount', { count: ready })}
             </button>
             <button
               type="button"
               className="button button--ghost"
               disabled={busy}
               onClick={() => {
-                void run(onRollback, 'Перенесённые записи удалены, старые данные на месте');
+                void run(onRollback, t('migrate.rolledBack'));
               }}
             >
-              Откатить миграцию
+              {t('migrate.rollback')}
             </button>
             <button type="button" className="link" onClick={onClose}>
-              Продолжить без переноса
+              {t('migrate.continueWithout')}
             </button>
           </div>
 
-          <p className="migration__note">
-            Старые записи остаются в браузере: приложение только читает их и никогда не удаляет.
-            Сырая строка сохранена в резервной копии внутри IndexedDB.
-          </p>
+          <p className="migration__note">{t('migrate.note')}</p>
         </>
       )}
 

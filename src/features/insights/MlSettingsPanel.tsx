@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { MlSettings } from '@/ml/settings';
 import type { MlState } from '@/ml/state';
+import { t } from '@/i18n';
 
 /**
  * Экран настроек ML (TFD-3.4).
@@ -33,15 +34,16 @@ export function MlSettingsPanel({
   };
 
   const tier = mlState === null ? '—' : mlState.tier;
-  const reason = mlState?.downgraded == null ? '' : ` · причина: ${mlState.downgraded}`;
+  const reason =
+    mlState?.downgraded == null ? '' : t('ml.settings.reason', { reason: mlState.downgraded });
 
   return (
-    <section className="ml-panel" aria-label="Настройки анализа">
-      <p className="ml-panel__title">Настройки анализа</p>
+    <section className="ml-panel" aria-label={t('ml.settings.aria')}>
+      <p className="ml-panel__title">{t('ml.settings.title')}</p>
 
       <div className="ml-settings__row">
         <label className="ml-settings__label" htmlFor="ml-threshold-hi">
-          Верхний порог θ: «хорошо» от {thresholds.hi.toFixed(2)}
+          {t('ml.settings.hiLabel', { value: thresholds.hi.toFixed(2) })}
         </label>
         <input
           id="ml-threshold-hi"
@@ -59,7 +61,7 @@ export function MlSettingsPanel({
 
       <div className="ml-settings__row">
         <label className="ml-settings__label" htmlFor="ml-threshold-lo">
-          Нижний порог θ: «плохо» от {thresholds.lo.toFixed(2)}
+          {t('ml.settings.loLabel', { value: thresholds.lo.toFixed(2) })}
         </label>
         <input
           id="ml-threshold-lo"
@@ -83,17 +85,17 @@ export function MlSettingsPanel({
             onChange({ ...settings, noSuggest: event.target.checked });
           }}
         />
-        Не предлагать настроение автоматически
+        {t('ml.settings.noSuggest')}
       </label>
 
       <div className="ml-panel__actions">
         <button type="button" className="link" onClick={onResetCache}>
-          Сбросить кэш анализа
+          {t('ml.settings.resetCache')}
         </button>
       </div>
 
       <p className="ml-panel__text">
-        Ступень: {tier}
+        {t('ml.settings.tier', { tier })}
         {reason}
       </p>
     </section>

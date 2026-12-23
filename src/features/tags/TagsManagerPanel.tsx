@@ -1,5 +1,6 @@
 import { useState, type ReactElement } from 'react';
 import type { Tag } from '@/entities/tag/schema';
+import { getLocale, t } from '@/i18n';
 
 /**
  * Панель управления тегами (Фаза 5, ADR-008): редактирование `group` и ручной
@@ -32,8 +33,8 @@ function TagRow({
       <input
         className="tags-manager__group"
         value={group}
-        placeholder="группа"
-        aria-label={`Группа для ${tag.display}`}
+        placeholder={t('tagsManager.groupPlaceholder')}
+        aria-label={t('tagsManager.groupAria', { tag: tag.display })}
         onChange={(event) => {
           setGroup(event.target.value);
         }}
@@ -56,25 +57,24 @@ export function TagsManagerPanel({
 }: TagsManagerPanelProps): ReactElement {
   const [fromKey, setFromKey] = useState('');
   const [toKey, setToKey] = useState('');
-  const sorted = [...tags].sort((left, right) => left.display.localeCompare(right.display, 'ru'));
+  const sorted = [...tags].sort((left, right) =>
+    left.display.localeCompare(right.display, getLocale()),
+  );
   const canMerge = fromKey !== '' && toKey !== '' && fromKey !== toKey;
 
   if (tags.length === 0) {
     return (
-      <section className="ml-panel tags-manager" aria-label="Теги">
-        <p className="ml-panel__title">Теги</p>
-        <p className="ml-panel__text">Тегов пока нет — добавьте их в записях.</p>
+      <section className="ml-panel tags-manager" aria-label={t('tagsManager.aria')}>
+        <p className="ml-panel__title">{t('tagsManager.title')}</p>
+        <p className="ml-panel__text">{t('tagsManager.empty')}</p>
       </section>
     );
   }
 
   return (
-    <section className="ml-panel tags-manager" aria-label="Теги">
-      <p className="ml-panel__title">Теги</p>
-      <p className="ml-panel__text">
-        Группа — подпись для порядка, на подсказки и поиск не влияет. Объединение переносит записи
-        на один тег и запоминает старый ключ как алиас.
-      </p>
+    <section className="ml-panel tags-manager" aria-label={t('tagsManager.aria')}>
+      <p className="ml-panel__title">{t('tagsManager.title')}</p>
+      <p className="ml-panel__text">{t('tagsManager.lead')}</p>
       <ul className="tags-manager__list">
         {sorted.map((tag) => (
           <TagRow key={tag.key} tag={tag} onSetGroup={onSetGroup} />
@@ -83,7 +83,7 @@ export function TagsManagerPanel({
       <div className="tags-manager__merge">
         <select
           className="tags-manager__select"
-          aria-label="Объединить тег"
+          aria-label={t('tagsManager.mergeAria')}
           value={fromKey}
           onChange={(event) => {
             setFromKey(event.target.value);
@@ -99,7 +99,7 @@ export function TagsManagerPanel({
         <span aria-hidden="true">→</span>
         <select
           className="tags-manager__select"
-          aria-label="В тег"
+          aria-label={t('tagsManager.intoAria')}
           value={toKey}
           onChange={(event) => {
             setToKey(event.target.value);
@@ -122,7 +122,7 @@ export function TagsManagerPanel({
             setToKey('');
           }}
         >
-          Объединить
+          {t('tagsManager.merge')}
         </button>
       </div>
     </section>

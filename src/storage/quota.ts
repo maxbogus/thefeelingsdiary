@@ -6,9 +6,11 @@
  * `withQuotaGuard`, который превращает техническую ошибку в доменную.
  */
 
-export const QUOTA_MESSAGE =
-  'В браузере закончилось место для дневника. Освободите место или сохраните бэкап ' +
-  '(экспорт JSON) и удалите часть записей — новая запись не сохранена.';
+import { t } from '@/i18n';
+import { ru } from '@/i18n/messages';
+import { getLocale } from '@/i18n/locale';
+
+export const QUOTA_MESSAGE = ru['quota.error'];
 
 export interface QuotaEstimate {
   /** Занято байт, если браузер сообщает. */
@@ -24,7 +26,7 @@ const EMPTY_ESTIMATE: QuotaEstimate = { usage: null, quota: null, percent: null 
 /** Ошибка квоты в терминах приложения. */
 export class StorageQuotaError extends Error {
   constructor(readonly estimate: QuotaEstimate) {
-    super(QUOTA_MESSAGE);
+    super(t('quota.error'));
     this.name = 'StorageQuotaError';
   }
 }
@@ -104,9 +106,12 @@ export async function withQuotaGuard<T>(operation: () => Promise<T>): Promise<T>
 /** Человекочитаемый размер: 1.4 МБ, 820 КБ, 512 Б. */
 export function formatBytes(bytes: number | null): string {
   if (bytes === null || !Number.isFinite(bytes)) return '—';
-  if (bytes < 1024) return `${String(bytes)} Б`;
+  const locale = getLocale();
+  const baseUnit = locale === 'en' ? 'B' : 'Б';
+  if (bytes < 1024) return `${String(bytes)} ${baseUnit}`;
 
-  const units = ['КБ', 'МБ', 'ГБ', 'ТБ'] as const;
+  const units =
+    locale === 'en' ? (['KB', 'MB', 'GB', 'TB'] as const) : (['КБ', 'МБ', 'ГБ', 'ТБ'] as const);
   let value = bytes / 1024;
   let unitIndex = 0;
 
@@ -116,5 +121,5 @@ export function formatBytes(bytes: number | null): string {
   }
 
   const digits = value >= 10 ? 0 : 1;
-  return `${value.toFixed(digits)} ${units[unitIndex] ?? 'Б'}`;
+  return `${value.toFixed(digits)} ${units[unitIndex] ?? baseUnit}`;
 }

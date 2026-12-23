@@ -34,9 +34,9 @@ test.describe('политика слабых устройств (TFD-2.9)', () =
     const editor = page.getByRole('region', { name: 'Редактор записи' });
     await expect(editor).toBeVisible();
     await editor.getByRole('textbox', { name: 'Заголовок записи' }).fill('Экономия трафика');
-    await editor.locator('.prose').click();
+    await editor.getByRole('textbox', { name: 'Текст записи' }).click();
     await page.keyboard.type('проверка режима экономии трафика');
-    await expect(editor.getByRole('status')).toContainText('Сохранено');
+    await expect(editor.getByTestId('save-status')).toContainText('Сохранено');
 
     expect(weightRequests).toEqual([]);
   });

@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import type { MlConsent } from '@/ml/consent';
+import { t } from '@/i18n';
 
 /**
  * Панель «Анализ на устройстве» (TFD-2.3).
@@ -30,46 +31,41 @@ export function MlPanel({
 }: MlPanelProps): ReactElement {
   const on = consent === 'granted';
   return (
-    <section className="ml-panel" aria-label="Анализ на устройстве">
+    <section className="ml-panel" aria-label={t('ml.panel.aria')}>
       <p className="ml-panel__title">
-        Анализ на устройстве <span className="ml-panel__badge">локально</span>
+        {t('ml.panel.title')} <span className="ml-panel__badge">{t('ml.panel.localBadge')}</span>
       </p>
 
       {consent === null ? (
         <>
-          <p className="ml-panel__text">
-            Модель настроения (~{sizeLabel}) считается в браузере и никуда не отправляется.
-            Загрузить её?
-          </p>
+          <p className="ml-panel__text">{t('ml.panel.allowText', { size: sizeLabel })}</p>
           {runtimeLabel === undefined ? null : (
-            <p className="ml-panel__text">
-              Рантайм WebAssembly (~{runtimeLabel}) скачается один раз.
-            </p>
+            <p className="ml-panel__text">{t('ml.panel.runtimeText', { size: runtimeLabel })}</p>
           )}
           <div className="ml-panel__actions">
             <button type="button" className="button" onClick={onAllow}>
-              Разрешить
+              {t('ml.panel.allow')}
             </button>
             <button type="button" className="link" onClick={onRefuse}>
-              Не сейчас
+              {t('ml.panel.notNow')}
             </button>
           </div>
         </>
       ) : on ? (
         <>
-          <p className="ml-panel__text">Включено · ~{sizeLabel}. Записи не покидают устройство.</p>
+          <p className="ml-panel__text">{t('ml.panel.enabled', { size: sizeLabel })}</p>
           <div className="ml-panel__actions">
             <button type="button" className="link" onClick={onDisable}>
-              Отключить
+              {t('ml.panel.disable')}
             </button>
           </div>
         </>
       ) : (
         <>
-          <p className="ml-panel__text">Выключено. Модель не загружается.</p>
+          <p className="ml-panel__text">{t('ml.panel.disabled')}</p>
           <div className="ml-panel__actions">
             <button type="button" className="link" onClick={onAllow}>
-              Включить
+              {t('ml.panel.enable')}
             </button>
           </div>
         </>

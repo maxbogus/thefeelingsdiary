@@ -37,3 +37,20 @@ test('согласие: подключается тег Яндекс.Метри�
   // В офлайне сам скрипт может не загрузиться — важен факт его подключения.
   await expect(page.locator('script[data-tfd-metrika]')).toHaveCount(1);
 });
+
+test('настройки: включение и отключение статистики (ADR-007)', async ({ page }) => {
+  await page.goto('/');
+  await page.getByRole('tab', { name: 'Настройки' }).click();
+
+  const panel = page.getByRole('region', { name: 'Статистика посещений' });
+  await expect(panel).toBeVisible();
+  await expect(panel.getByText(/Выключена/)).toBeVisible();
+
+  await panel.getByRole('button', { name: 'Включить статистику' }).click();
+  await expect(panel.getByText(/Включена/)).toBeVisible();
+  await expect(page.locator('script[data-tfd-metrika]')).toHaveCount(1);
+
+  await panel.getByRole('button', { name: 'Отключить' }).click();
+  await expect(panel.getByText(/Выключена/)).toBeVisible();
+  await expect(page.locator('script[data-tfd-metrika]')).toHaveCount(0);
+});

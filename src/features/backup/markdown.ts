@@ -3,7 +3,8 @@ import type { Tag } from '@/entities/tag/schema';
 import { groupByMonth } from '@/entities/entry/group';
 import { downloadTextFile } from '@/features/backup/export';
 import { formatDate } from '@/features/list/entry-format';
-import { MOOD_LABELS } from '@/features/mood/moods';
+import { moodLabel } from '@/features/mood/moods';
+import { t } from '@/i18n';
 
 /**
  * Markdown-экспорт дневника (TFD-1.8).
@@ -29,7 +30,7 @@ export function buildDiaryMarkdown(
   const lines: string[] = [
     '# The Feelings Diary',
     '',
-    `_Экспортировано: ${formatDate(exportedAt.toISOString())}_`,
+    t('export.exportedAt', { date: formatDate(exportedAt.toISOString()) }),
     '',
   ];
 
@@ -43,14 +44,16 @@ export function buildDiaryMarkdown(
         currentDay = day;
       }
 
-      const heading = entry.title.trim() === '' ? 'Без названия' : entry.title.trim();
+      const heading = entry.title.trim() === '' ? t('export.untitled') : entry.title.trim();
       lines.push(`**${heading}**`, '');
-      if (entry.mood !== null) lines.push(`_Настроение: ${MOOD_LABELS[entry.mood]}_`, '');
+      if (entry.mood !== null) {
+        lines.push(t('export.mood', { mood: moodLabel(entry.mood) }), '');
+      }
 
       // Теги записи (ADR-008): display из словаря, fallback — ключ.
       if (entry.tags !== undefined && entry.tags.length > 0) {
         const labels = entry.tags.map((key) => displayOf.get(key) ?? key);
-        lines.push(`_Теги: ${labels.join(', ')}_`, '');
+        lines.push(t('export.tags', { tags: labels.join(', ') }), '');
       }
 
       // Ссылки записи (diploma-2020:R1) — отдельными строками, без бинарных файлов.

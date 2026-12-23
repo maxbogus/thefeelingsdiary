@@ -2,6 +2,7 @@ import { useState, type KeyboardEvent, type ReactElement } from 'react';
 import { suggestTags } from '@/entities/tag/autocomplete';
 import type { GhostTag } from '@/entities/tag/ghost';
 import { tagFromInput, type Tag } from '@/entities/tag/schema';
+import { t } from '@/i18n';
 
 /**
  * Единое поле тегов записи (ADR-008, Фаза 1).
@@ -152,7 +153,7 @@ export function TagsField({
             <button
               type="button"
               className="tags-field__remove"
-              aria-label={`Убрать ${display}`}
+              aria-label={t('tags.remove', { tag: display })}
               onClick={() => {
                 remove(key);
               }}
@@ -167,7 +168,7 @@ export function TagsField({
           <button
             type="button"
             className="tags-field__ghost-add"
-            aria-label={`Добавить тег ${ghost.display}`}
+            aria-label={t('tags.addGhost', { tag: ghost.display })}
             onMouseDown={(event) => {
               event.preventDefault();
             }}
@@ -176,12 +177,14 @@ export function TagsField({
             }}
           >
             {ghost.display}
-            <span className="tags-field__ghost-mark">{ghost.isNew ? 'новый' : '→ канон'}</span>
+            <span className="tags-field__ghost-mark">
+              {ghost.isNew ? t('tags.ghostNew') : t('tags.ghostCanon')}
+            </span>
           </button>
           <button
             type="button"
             className="tags-field__ghost-reject"
-            aria-label={`Скрыть подсказку ${ghost.display}`}
+            aria-label={t('tags.hideGhost', { tag: ghost.display })}
             onMouseDown={(event) => {
               event.preventDefault();
             }}
@@ -197,8 +200,8 @@ export function TagsField({
         <input
           className="tags-field__input"
           value={draft}
-          placeholder="Теги: #человек, >цель или слово"
-          aria-label="Теги"
+          placeholder={t('tags.placeholder')}
+          aria-label={t('tags.aria')}
           aria-expanded={suggestions.length > 0}
           aria-autocomplete="list"
           onFocus={() => {
@@ -216,7 +219,11 @@ export function TagsField({
           onKeyDown={onKeyDown}
         />
         {suggestions.length > 0 ? (
-          <ul className="tags-field__suggestions" role="listbox" aria-label="Подсказки тегов">
+          <ul
+            className="tags-field__suggestions"
+            role="listbox"
+            aria-label={t('tags.suggestionsAria')}
+          >
             {suggestions.map((tag, index) => (
               <li key={tag.key} role="presentation">
                 <button

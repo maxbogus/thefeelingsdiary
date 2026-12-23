@@ -1,4 +1,5 @@
 import type { Entry } from '@/entities/entry/schema';
+import { getLocale } from '@/i18n/locale';
 
 /**
  * Месячная группировка списка (TFD-1.6).
@@ -6,6 +7,10 @@ import type { Entry } from '@/entities/entry/schema';
  * Месяц считается по ЛОКАЛЬНОЙ дате — ровно как это делал старый сайт
  * (`new Date(created).getMonth()`). Иначе записи, созданные около полуночи,
  * «переезжали» бы в соседний месяц после миграции (ADR-004).
+ *
+ * Подписи локализуются по текущей локали (`getLocale`): русские строки
+ * остаются прежними (локаль по умолчанию), а на английском месяцы/дни и
+ * «Сегодня»/«Вчера»/«Без даты» переводятся.
  */
 
 export interface MonthGroup {
@@ -16,7 +21,6 @@ export interface MonthGroup {
   readonly entries: readonly Entry[];
 }
 
-/** Группа записей одного года (TFD-2.13). */
 export interface YearGroup {
   /** Ключ сортировки: `2026`. */
   readonly key: string;
@@ -25,7 +29,6 @@ export interface YearGroup {
   readonly entries: readonly Entry[];
 }
 
-/** Группа записей одного дня внутри месяца (TFD-1.23). */
 export interface DayGroup {
   /** Ключ сортировки: `2026-12-07`. */
   readonly key: string;
@@ -34,35 +37,77 @@ export interface DayGroup {
   readonly entries: readonly Entry[];
 }
 
-const MONTH_NAMES_GENITIVE = [
-  'января',
-  'февраля',
-  'марта',
-  'апреля',
-  'мая',
-  'июня',
-  'июля',
-  'августа',
-  'сентября',
-  'октября',
-  'ноября',
-  'декабря',
-] as const;
+type LocaleKey = 'ru' | 'en';
 
-const MONTH_NAMES = [
-  'Январь',
-  'Февраль',
-  'Март',
-  'Апрель',
-  'Май',
-  'Июнь',
-  'Июль',
-  'Август',
-  'Сентябрь',
-  'Октябрь',
-  'Ноябрь',
-  'Декабрь',
-] as const;
+const MONTH_NAMES: Record<LocaleKey, readonly string[]> = {
+  ru: [
+    'Январь',
+    'Февраль',
+    'Март',
+    'Апрель',
+    'Май',
+    'Июнь',
+    'Июль',
+    'Август',
+    'Сентябрь',
+    'Октябрь',
+    'Ноябрь',
+    'Декабрь',
+  ],
+  en: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+};
+
+const MONTH_NAMES_GENITIVE: Record<LocaleKey, readonly string[]> = {
+  ru: [
+    'января',
+    'февраля',
+    'марта',
+    'апреля',
+    'мая',
+    'июня',
+    'июля',
+    'августа',
+    'сентября',
+    'октября',
+    'ноября',
+    'декабря',
+  ],
+  en: [
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ],
+};
+
+const NO_DATE: Record<LocaleKey, string> = { ru: 'Без даты', en: 'No date' };
+const TODAY: Record<LocaleKey, string> = { ru: 'Сегодня', en: 'Today' };
+const YESTERDAY: Record<LocaleKey, string> = { ru: 'Вчера', en: 'Yesterday' };
+
+function localeKey(): LocaleKey {
+  return getLocale();
+}
 
 export function monthKey(date: Date): string {
   const month = String(date.getMonth() + 1).padStart(2, '0');
@@ -70,7 +115,7 @@ export function monthKey(date: Date): string {
 }
 
 export function monthLabel(date: Date): string {
-  const name = MONTH_NAMES[date.getMonth()] ?? '';
+  const name = MONTH_NAMES[localeKey()][date.getMonth()] ?? '';
   return `${name} ${String(date.getFullYear())}`.trim();
 }
 
@@ -95,7 +140,7 @@ export function groupByMonth(entries: readonly Entry[]): MonthGroup[] {
     const createdAt = new Date(entry.createdAt);
     const valid = !Number.isNaN(createdAt.getTime());
     const key = valid ? monthKey(createdAt) : 'unknown';
-    const label = valid ? monthLabel(createdAt) : 'Без даты';
+    const label = valid ? monthLabel(createdAt) : NO_DATE[localeKey()];
 
     const group = groups.get(key);
     if (group === undefined) {
@@ -106,9 +151,6 @@ export function groupByMonth(entries: readonly Entry[]): MonthGroup[] {
   }
 
   const ordered = [...groups.entries()];
-
-  // «Без даты» — всегда последняя группа. Иначе повреждённая запись оказывалась
-  // в середине хронологии и разрывала месячные полосы.
   const unknownIndex = ordered.findIndex(([key]) => key === 'unknown');
   if (unknownIndex !== -1 && unknownIndex !== ordered.length - 1) {
     const [unknown] = ordered.splice(unknownIndex, 1);
@@ -134,7 +176,7 @@ export function groupByYear(entries: readonly Entry[]): YearGroup[] {
     const createdAt = new Date(entry.createdAt);
     const valid = !Number.isNaN(createdAt.getTime());
     const key = valid ? yearKey(createdAt) : 'unknown';
-    const label = valid ? yearLabel(createdAt) : 'Без даты';
+    const label = valid ? yearLabel(createdAt) : NO_DATE[localeKey()];
 
     const group = groups.get(key);
     if (group === undefined) {
@@ -166,13 +208,17 @@ function dayKey(date: Date): string {
 }
 
 function dayLabel(date: Date, now: Date): string {
+  const locale = localeKey();
   const key = dayKey(date);
-  if (key === dayKey(now)) return 'Сегодня';
+  if (key === dayKey(now)) return TODAY[locale];
 
   const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
-  if (key === dayKey(yesterday)) return 'Вчера';
+  if (key === dayKey(yesterday)) return YESTERDAY[locale];
 
-  return `${String(date.getDate())} ${MONTH_NAMES_GENITIVE[date.getMonth()] ?? ''}`.trim();
+  const monthName = MONTH_NAMES_GENITIVE[locale][date.getMonth()] ?? '';
+  return locale === 'en'
+    ? `${monthName} ${String(date.getDate())}`.trim()
+    : `${String(date.getDate())} ${monthName}`.trim();
 }
 
 /**
@@ -188,7 +234,7 @@ export function groupByDay(entries: readonly Entry[], now: Date = new Date()): D
     const createdAt = new Date(entry.createdAt);
     const valid = !Number.isNaN(createdAt.getTime());
     const key = valid ? dayKey(createdAt) : 'unknown';
-    const label = valid ? dayLabel(createdAt, now) : 'Без даты';
+    const label = valid ? dayLabel(createdAt, now) : NO_DATE[localeKey()];
 
     const group = groups.get(key);
     if (group === undefined) {

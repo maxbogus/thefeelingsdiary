@@ -9,6 +9,7 @@
 src/
   app/            # bootstrap, store (zustand), одноэкранный shell (без роутера)
   app/assets/     # логотипы футера (VK, Alpha Function — с исходного сайта; GitHub — знак репозитория)
+  i18n/           # локализация: ru/en, t(), plural, useLocale, meta.locale (ADR-009)
   entities/entry/ # zod-модель записи, docToPlaintext, группировка месяцев/дней, фильтр, поиск
   entities/tag/   # теги (ADR-008): normalize, Tag/schema, legacy, ghost, usage, autocomplete, aliases, merge
   features/
@@ -21,10 +22,12 @@ src/
     insights/     # ML-панель, тренды (фаза 2)
     backup/       # экспорт/импорт JSON, Markdown, печать PDF (TFD-1.8)
     analytics/    # согласие на статистику (ADR-007), ленивый лоадер Яндекс.Метрики
+    theme/        # тема оформления: light/dark/system, ThemePicker (ADR-009)
+    locale/       # переключатель языка RU/EN (LanguagePicker, ADR-009)
   storage/        # IndexedDB (idb), schemaVersion (v2: стор tags), квоты, репозитории, миграция тегов
   ml/             # worker.ts, client.ts, packs.ts (фаза 2)
   ui/             # примитивы, токены (пока в app/styles/global.css)
-docs/             # SPEC, ADR-001..008, MODELS, MIGRATION, HANDOFF
+docs/             # SPEC, ADR-001..009, MODELS, MIGRATION, HANDOFF
 scripts/          # check-assets.mjs (WASM), check-bundle.mjs (150 КиБ), check-styles.mjs (типографика)
 ```
 
@@ -33,7 +36,8 @@ scripts/          # check-assets.mjs (WASM), check-bundle.mjs (150 КиБ), chec
 контейнмент, порог для виртуализации), `docs/MIGRATION.md` (runbook выкатки и
 откатa), `docs/ADR-007-analytics-consent.md` (аналитика по согласию и Google
 Search Console), `docs/ADR-008-tags.md` (теги: словарь `tags`, единое поле,
-ghost-чипсы, мерж).
+ghost-чипсы, мерж), `docs/ADR-009-i18n-and-system-theme.md` (системная тема и
+локализация RU/EN).
 Дизайн-токены — `src/app/styles/global.css` (шкала и цвета исходного сайта,
 TFD-1.17), стили экранов — `src/app/styles/app.css`.
 
@@ -109,3 +113,8 @@ make secrets-scan   # gitleaks по индексированным измене�
     auto-мержа нет; ghost-чипсы добавляются только кликом (без клика `tags` не
     меняется). Фильтр ленты по тегам — `EntryFilter.tags` (OR), поиск — ещё и по
     ключам тегов.
+14. **Локализация и тема (ADR-009).** Русский — дефолт: значения `ru` в
+    `src/i18n/messages.ts` совпадают с прежними строками байт-в-байт (на них
+    держатся тесты). Новый UI-текст — только через `t('key')` в обеих локалях;
+    `en` типизирован по ключам `ru`. Тема `system` резолвится в `light`/`dark`
+    до записи в `data-theme`; `:root[data-theme='dark']`-контракт не меняется.

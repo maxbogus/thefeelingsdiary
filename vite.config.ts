@@ -23,7 +23,15 @@ const ANALYTICS_CONNECT_HOSTS = ['https://mc.yandex.ru'];
 const ANALYTICS_IMG_HOSTS = ['https://mc.yandex.ru'];
 
 function buildCsp(analytics: boolean): string {
-  const scriptSrc = ["'self'", "'wasm-unsafe-eval'", ...(analytics ? ANALYTICS_SCRIPT_HOSTS : [])];
+  // Скрипт Яндекс.Метрики (`tag.js`/`util.js`) вызывает `eval` — без
+  // `'unsafe-eval'` браузер его блокирует. Разрешаем eval только в сборке со
+  // счётчиком (analytics) вместе с доменами Метрики; без счётчика — строгая
+  // политика, как раньше.
+  const scriptSrc = [
+    "'self'",
+    "'wasm-unsafe-eval'",
+    ...(analytics ? ["'unsafe-eval'", ...ANALYTICS_SCRIPT_HOSTS] : []),
+  ];
   const connectSrc = ["'self'", ...(analytics ? ANALYTICS_CONNECT_HOSTS : [])];
   const imgSrc = ["'self'", 'data:', ...(analytics ? ANALYTICS_IMG_HOSTS : [])];
   return [

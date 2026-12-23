@@ -6,7 +6,6 @@ import type { Analysis, Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
 import { resolveTagKey, type TagAliases } from '@/entities/tag/aliases';
 import type { GhostTag } from '@/entities/tag/ghost';
 import type { Tag } from '@/entities/tag/schema';
-import { LinksField } from '@/features/editor/LinksField';
 import { TagsField } from '@/features/editor/TagsField';
 import { MoodHint } from '@/features/insights/MoodHint';
 import { useMoodHint } from '@/features/insights/useMoodHint';
@@ -15,6 +14,7 @@ import { MoodPicker } from '@/features/mood/MoodPicker';
 import type { MlConsent } from '@/ml/consent';
 import type { MlTier } from '@/ml/probe';
 import { DEFAULT_SETTINGS, type MlSettings } from '@/ml/settings';
+import { t, type MessageKey } from '@/i18n';
 
 /**
  * Редактор записи (TFD-1.5): паритет тулбара старого сайта
@@ -31,7 +31,6 @@ export interface EntryEditorPatch {
   title?: string;
   mood?: Mood | null;
   doc?: TipTapDoc;
-  links?: string[];
   tags?: string[];
   analysis?: Analysis;
 }
@@ -65,7 +64,7 @@ export interface EntryEditorProps {
 
 interface ToolbarAction {
   readonly label: string;
-  readonly title: string;
+  readonly titleKey: MessageKey;
   readonly run: (editor: Editor) => void;
   readonly isActive: (editor: Editor) => boolean;
 }
@@ -73,49 +72,49 @@ interface ToolbarAction {
 const ACTIONS: readonly ToolbarAction[] = [
   {
     label: 'B',
-    title: 'Жирный',
+    titleKey: 'editor.toolbar.bold',
     run: (editor) => editor.chain().focus().toggleBold().run(),
     isActive: (editor) => editor.isActive('bold'),
   },
   {
     label: 'I',
-    title: 'Курсив',
+    titleKey: 'editor.toolbar.italic',
     run: (editor) => editor.chain().focus().toggleItalic().run(),
     isActive: (editor) => editor.isActive('italic'),
   },
   {
     label: 'U',
-    title: 'Подчёркнутый',
+    titleKey: 'editor.toolbar.underline',
     run: (editor) => editor.chain().focus().toggleUnderline().run(),
     isActive: (editor) => editor.isActive('underline'),
   },
   {
     label: '</>',
-    title: 'Код в строке',
+    titleKey: 'editor.toolbar.code',
     run: (editor) => editor.chain().focus().toggleCode().run(),
     isActive: (editor) => editor.isActive('code'),
   },
   {
     label: '❝',
-    title: 'Цитата',
+    titleKey: 'editor.toolbar.blockquote',
     run: (editor) => editor.chain().focus().toggleBlockquote().run(),
     isActive: (editor) => editor.isActive('blockquote'),
   },
   {
     label: '{ }',
-    title: 'Блок кода',
+    titleKey: 'editor.toolbar.codeBlock',
     run: (editor) => editor.chain().focus().toggleCodeBlock().run(),
     isActive: (editor) => editor.isActive('codeBlock'),
   },
   {
     label: '•',
-    title: 'Маркированный список',
+    titleKey: 'editor.toolbar.bulletList',
     run: (editor) => editor.chain().focus().toggleBulletList().run(),
     isActive: (editor) => editor.isActive('bulletList'),
   },
   {
     label: '1.',
-    title: 'Нумерованный список',
+    titleKey: 'editor.toolbar.orderedList',
     run: (editor) => editor.chain().focus().toggleOrderedList().run(),
     isActive: (editor) => editor.isActive('orderedList'),
   },
@@ -139,8 +138,7 @@ export function EntryEditor({
 }: EntryEditorProps): ReactElement {
   const [title, setTitle] = useState(entry.title);
   const [mood, setMood] = useState<Mood | null>(entry.mood);
-  // Мета записи: ссылки-якоря и единый список тегов (ADR-008).
-  const [links, setLinks] = useState<string[]>(entry.links ?? []);
+  // Мета записи: единый список тегов (ADR-008).
   const [tagKeys, setTagKeys] = useState<string[]>(entry.tags ?? []);
   // `idle` — ничего не показываем: «Сохранено» на старте не сообщает ничего нового
   // локальному дневнику (TFD-1.26). Статус появляется только по делу.
@@ -256,10 +254,10 @@ export function EntryEditor({
   const editor = useEditor({
     extensions: [
       StarterKit,
-      Placeholder.configure({ placeholder: 'Опишите ситуацию и свои чувства' }),
+      Placeholder.configure({ placeholder: t('editor.descriptionPlaceholder') }),
     ],
     content: entry.doc,
-    editorProps: { attributes: { class: 'prose', 'aria-label': 'Текст записи' } },
+    editorProps: { attributes: { class: 'prose', 'aria-label': t('editor.textAria') } },
     onUpdate: ({ editor: current }) => {
       // getJSON() отдаёт JSONContent (type?: string), а модель требует type: 'doc'.
       schedule({ doc: current.getJSON() as TipTapDoc });
@@ -277,10 +275,10 @@ export function EntryEditor({
   const headingLevel = HEADING_LEVELS.find((level) => editor.isActive('heading', { level }));
 
   return (
-    <section className="editor" aria-label="Редактор записи" data-revision={revision}>
+    <section className="editor" aria-label={t('editor.regionAria')} data-revision={revision}>
       <header className="editor__header">
         <button type="button" className="link" onClick={close}>
-          ← К списку
+          {t('editor.back')}
         </button>
         <div className="editor__header-right">
           {onNew === undefined ? null : (
@@ -288,17 +286,25 @@ export function EntryEditor({
               type="button"
               className="link"
               onClick={newEntry}
-              aria-label="Создать новую запись"
-              title="Создать новую запись"
+              aria-label={t('editor.newAria')}
+              title={t('editor.newAria')}
             >
-              Новая
+              {t('editor.new')}
             </button>
           )}
           <button type="button" className="link editor__delete" onClick={onDelete}>
-            Удалить
+            {t('editor.delete')}
           </button>
-          <span className={`editor__status editor__status--${status}`} role="status">
-            {status === 'pending' ? 'Сохраняю…' : status === 'saved' ? 'Сохранено' : ''}
+          <span
+            className={`editor__status editor__status--${status}`}
+            role="status"
+            data-testid="save-status"
+          >
+            {status === 'pending'
+              ? t('editor.saving')
+              : status === 'saved'
+                ? t('editor.saved')
+                : ''}
           </span>
         </div>
       </header>
@@ -306,8 +312,8 @@ export function EntryEditor({
       <input
         className="editor__title"
         value={title}
-        placeholder="Заголовок"
-        aria-label="Заголовок записи"
+        placeholder={t('editor.titlePlaceholder')}
+        aria-label={t('editor.titleAria')}
         onChange={(event) => {
           setTitle(event.target.value);
           schedule({ title: event.target.value });
@@ -336,13 +342,6 @@ export function EntryEditor({
       ) : null}
 
       <div className="editor__meta">
-        <LinksField
-          value={links}
-          onChange={(next) => {
-            setLinks(next);
-            schedule({ links: next });
-          }}
-        />
         <TagsField
           value={tagKeys}
           tags={tags}
@@ -359,14 +358,14 @@ export function EntryEditor({
         />
       </div>
 
-      <div className="toolbar" role="toolbar" aria-label="Форматирование">
+      <div className="toolbar" role="toolbar" aria-label={t('editor.toolbarAria')}>
         {ACTIONS.map((action) => (
           <button
-            key={action.title}
+            key={action.titleKey}
             type="button"
             className="toolbar__button"
-            title={action.title}
-            aria-label={action.title}
+            title={t(action.titleKey)}
+            aria-label={t(action.titleKey)}
             aria-pressed={action.isActive(editor)}
             onClick={() => {
               action.run(editor);
@@ -377,7 +376,7 @@ export function EntryEditor({
         ))}
         <select
           className="toolbar__select"
-          aria-label="Уровень заголовка"
+          aria-label={t('editor.headingLevelAria')}
           value={headingLevel ?? 0}
           onChange={(event) => {
             const level = Number(event.target.value);
@@ -390,7 +389,7 @@ export function EntryEditor({
                 .run();
           }}
         >
-          <option value={0}>Абзац</option>
+          <option value={0}>{t('editor.paragraph')}</option>
           {HEADING_LEVELS.map((level) => (
             <option key={level} value={level}>{`H${String(level)}`}</option>
           ))}
@@ -398,8 +397,8 @@ export function EntryEditor({
         <button
           type="button"
           className="toolbar__button"
-          title="Отменить"
-          aria-label="Отменить"
+          title={t('editor.undo')}
+          aria-label={t('editor.undo')}
           onClick={() => {
             editor.chain().focus().undo().run();
           }}
@@ -409,8 +408,8 @@ export function EntryEditor({
         <button
           type="button"
           className="toolbar__button"
-          title="Повторить"
-          aria-label="Повторить"
+          title={t('editor.redo')}
+          aria-label={t('editor.redo')}
           onClick={() => {
             editor.chain().focus().redo().run();
           }}

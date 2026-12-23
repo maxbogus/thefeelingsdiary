@@ -2,13 +2,14 @@ import { useState, type ReactElement } from 'react';
 import {
   EMPTY_FILTER,
   isFilterActive,
-  PERIOD_LABELS,
+  periodLabel,
   type EntryFilter,
   type MoodFilter,
   type PeriodFilter,
 } from '@/entities/entry/filter';
 import type { Tag } from '@/entities/tag/schema';
-import { MOODS } from '@/features/mood/moods';
+import { MOODS, moodLabel } from '@/features/mood/moods';
+import { getLocale, t } from '@/i18n';
 
 /**
  * Фильтры списка (TFD-1.31).
@@ -19,11 +20,6 @@ import { MOODS } from '@/features/mood/moods';
  */
 
 const PERIODS: readonly PeriodFilter[] = ['all', 'month', 'year'];
-
-const MOOD_FILTERS: readonly { readonly value: MoodFilter; readonly label: string }[] = [
-  ...MOODS.map(({ mood, label }) => ({ value: mood, label })),
-  { value: 'none', label: 'Без настроения' },
-];
 
 export interface ListFiltersProps {
   readonly filter: EntryFilter;
@@ -48,9 +44,14 @@ export function ListFilters({
   const [open, setOpen] = useState(false);
   const active = isFilterActive(filter);
   const selectedTags = filter.tags ?? [];
+  const locale = getLocale();
   const sortedTags = [...tags].sort((left, right) =>
-    left.display.localeCompare(right.display, 'ru'),
+    left.display.localeCompare(right.display, locale),
   );
+  const moodFilters: readonly { readonly value: MoodFilter; readonly label: string }[] = [
+    ...MOODS.map((mood) => ({ value: mood, label: moodLabel(mood) })),
+    { value: 'none', label: t('mood.none') },
+  ];
 
   const toggleMood = (value: MoodFilter): void => {
     const already = filter.moods.includes(value);
@@ -67,10 +68,13 @@ export function ListFilters({
   };
 
   const countLabel =
-    shown < total ? `Показано ${String(shown)} из ${String(total)}` : `Записей: ${String(total)}`;
+    shown < total ? t('filters.shownOfTotal', { shown, total }) : t('filters.count', { total });
 
   return (
-    <section className={`filters${open ? '' : ' filters--collapsed'}`} aria-label="Фильтры">
+    <section
+      className={`filters${open ? '' : ' filters--collapsed'}`}
+      aria-label={t('filters.title')}
+    >
       <div className="filters__head">
         <button
           type="button"
@@ -81,23 +85,23 @@ export function ListFilters({
             setOpen((value) => !value);
           }}
         >
-          <span className="filters__toggle-label">Фильтры</span>
+          <span className="filters__toggle-label">{t('filters.title')}</span>
           <span className="filters__chevron" aria-hidden="true">
             {open ? '▴' : '▾'}
           </span>
         </button>
-        {active ? <span className="filters__flag">фильтр</span> : null}
+        {active ? <span className="filters__flag">{t('filters.flag')}</span> : null}
         <p className="filters__count">{countLabel}</p>
       </div>
 
       <div className="filters__body" id="filters-body">
-        <div className="filters__row" role="group" aria-label="Фильтр по настроению">
-          {MOOD_FILTERS.map(({ value, label }) => (
+        <div className="filters__row" role="group" aria-label={t('filters.moodGroup')}>
+          {moodFilters.map(({ value, label }) => (
             <button
               key={value}
               type="button"
               className={`chip chip--${value}`}
-              aria-label={`Фильтр: ${label}`}
+              aria-label={t('filters.moodChipAria', { label })}
               aria-pressed={filter.moods.includes(value)}
               onClick={() => {
                 toggleMood(value);
@@ -110,13 +114,13 @@ export function ListFilters({
         </div>
 
         {sortedTags.length > 0 ? (
-          <div className="filters__row" role="group" aria-label="Фильтр по тегам">
+          <div className="filters__row" role="group" aria-label={t('filters.tagsGroup')}>
             {sortedTags.map((tag) => (
               <button
                 key={tag.key}
                 type="button"
                 className="chip chip--tag"
-                aria-label={`Фильтр по тегу: ${tag.display}`}
+                aria-label={t('filters.tagAria', { tag: tag.display })}
                 aria-pressed={selectedTags.includes(tag.key)}
                 onClick={() => {
                   toggleTag(tag.key);
@@ -131,7 +135,7 @@ export function ListFilters({
         <div className="filters__row">
           <select
             className="filters__period"
-            aria-label="Период"
+            aria-label={t('filters.period')}
             value={filter.period}
             onChange={(event) => {
               onChange({ ...filter, period: event.target.value as PeriodFilter });
@@ -139,7 +143,7 @@ export function ListFilters({
           >
             {PERIODS.map((period) => (
               <option key={period} value={period}>
-                {PERIOD_LABELS[period]}
+                {periodLabel(period)}
               </option>
             ))}
           </select>
@@ -152,7 +156,7 @@ export function ListFilters({
                 onChange(EMPTY_FILTER);
               }}
             >
-              Сбросить
+              {t('filters.reset')}
             </button>
           ) : null}
         </div>

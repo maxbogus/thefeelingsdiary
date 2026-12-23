@@ -1,9 +1,11 @@
+import { t } from '@/i18n';
+
 /** Представление записи в списке (TFD-1.6). */
 
 /** Первая строка для карточки: без переносов, не длиннее 140 символов. */
 export function preview(text: string): string {
   const singleLine = text.replaceAll('\n', ' ').trim();
-  if (singleLine === '') return 'Пустая запись';
+  if (singleLine === '') return t('entry.emptyPreview');
   return singleLine.length > 140 ? `${singleLine.slice(0, 139)}…` : singleLine;
 }
 

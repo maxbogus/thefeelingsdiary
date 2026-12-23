@@ -20,7 +20,7 @@ test('0 cross-origin: ни одного запроса к чужому origin', 
 
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Feelings diary' })).toBeVisible();
-  await expect(page.locator('.entry, .empty').first()).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Записи' })).toBeVisible();
   // Дать загрузиться шрифтам/чанкам, прежде чем утверждать, что чужих нет.
   await page.waitForTimeout(600);
 
@@ -47,7 +47,7 @@ test('офлайн-старт: приложение поднимается бе�
   // «Новая запись» сразу создаёт запись (список по умолчанию открыт на весь экран).
   await page.getByRole('tab', { name: 'Новая запись' }).click();
   await expect(page.getByRole('region', { name: 'Редактор записи' })).toBeVisible();
-  await expect(page.locator('.entry')).toHaveCount(1);
+  await expect(page.getByTestId('entry')).toHaveCount(1);
 
   await context.setOffline(false);
 });

@@ -1,29 +1,10 @@
-import { test, expect, type Locator, type Page } from '@playwright/test';
+import { test, expect } from '@playwright/test';
+import { openDiary, openNewEntry, tagsInput } from './helpers';
 
 /**
  * Теги (ADR-008): единое поле, автокомплит, ghost-чипсы, группы/мерж,
- * legacy-импорт и доступность. Сценарии гоняют реальный бандл (`dist/`),
- * IndexedDB и словарь тегов. `@axe-core/playwright` в проекте не подключён,
- * поэтому доступность проверяем ролями, доступными именами (aria-label) и
- * клавиатурной навигацией — тем же приёмом, что и остальные e2e.
+ * legacy-импорт и доступность. Гоняется на всей матрице устройств.
  */
-
-async function openDiary(page: Page): Promise<void> {
-  await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Feelings diary' })).toBeVisible();
-}
-
-async function openNewEntry(page: Page): Promise<Locator> {
-  await openDiary(page);
-  await page.getByRole('tab', { name: 'Новая запись' }).click();
-  const editor = page.getByRole('region', { name: 'Редактор записи' });
-  await expect(editor).toBeVisible();
-  return editor;
-}
-
-function tagsInput(editor: Locator): Locator {
-  return editor.getByRole('textbox', { name: 'Теги', exact: true });
-}
 
 test('поле тегов: добавление по Enter, чипс, reload и удаление', async ({ page }) => {
   const editor = await openNewEntry(page);
@@ -35,7 +16,7 @@ test('поле тегов: добавление по Enter, чипс, reload и 
 
   // Префикс # задаёт kind person и стрипается из display.
   await expect(editor.getByRole('button', { name: 'Убрать Маша' })).toBeVisible();
-  await expect(editor.getByRole('status')).toContainText('Сохранено');
+  await expect(editor.getByTestId('save-status')).toContainText('Сохранено');
 
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Feelings diary' })).toBeVisible();
@@ -56,7 +37,7 @@ test('автокомплит: подсказки из истории, клави
   await input.fill('работа');
   await input.press('Enter');
   await expect(editor.getByRole('button', { name: 'Убрать работа' })).toBeVisible();
-  await expect(editor.getByRole('status')).toContainText('Сохранено');
+  await expect(editor.getByTestId('save-status')).toContainText('Сохранено');
 
   // Новая запись из редактора: `key` у EntryEditor — новый id, поля пустые.
   await editor.getByRole('button', { name: 'Создать новую запись' }).click();
@@ -94,9 +75,9 @@ test('автокомплит: подсказки из истории, клави
 test('ghost-чипсы: подсказка из тела, без клика тег не добавляется', async ({ page }) => {
   const editor = await openNewEntry(page);
   await editor.getByRole('textbox', { name: 'Заголовок записи' }).fill('Призрак');
-  await editor.locator('.prose').click();
+  await editor.getByRole('textbox', { name: 'Текст записи' }).click();
   await page.keyboard.type('Вчера встретил #Маша в парке');
-  await expect(editor.getByRole('status')).toContainText('Сохранено');
+  await expect(editor.getByTestId('save-status')).toContainText('Сохранено');
 
   // Извлечение дебаунсится ~600 мс после сохранения текста в запись.
   const ghost = editor.getByRole('button', { name: 'Добавить тег Маша' });
@@ -120,7 +101,7 @@ test('настройки: группа тега и ручной мерж', async
   await input.press('Enter');
   await expect(editor.getByRole('button', { name: 'Убрать Маша' })).toBeVisible();
   await expect(editor.getByRole('button', { name: 'Убрать Мария' })).toBeVisible();
-  await expect(editor.getByRole('status')).toContainText('Сохранено');
+  await expect(editor.getByTestId('save-status')).toContainText('Сохранено');
 
   await page.getByRole('tab', { name: 'Настройки' }).click();
   const panel = page.getByRole('region', { name: 'Теги' });
@@ -173,7 +154,7 @@ test('legacy-импорт: people/situations/goals превращаются в �
     ],
   };
 
-  await page.locator('input[type="file"]').setInputFiles({
+  await page.getByTestId('import-file').setInputFiles({
     name: 'legacy.json',
     mimeType: 'application/json',
     buffer: Buffer.from(JSON.stringify(legacy), 'utf8'),
@@ -202,7 +183,7 @@ test('доступность поля тегов: роли, имена и кла
 
   // Ghost-контролы имеют доступные имена (добавить / скрыть подсказку).
   await editor.getByRole('textbox', { name: 'Заголовок записи' }).fill('Доступность');
-  await editor.locator('.prose').click();
+  await editor.getByRole('textbox', { name: 'Текст записи' }).click();
   await page.keyboard.type('#Маша');
   await expect(editor.getByRole('button', { name: 'Добавить тег Маша' })).toBeVisible({
     timeout: 10_000,
@@ -218,7 +199,7 @@ test('фильтр ленты по тегу: чип в «Фильтрах» от
   await input.fill('работа');
   await input.press('Enter');
   await expect(editor.getByRole('button', { name: 'Убрать работа' })).toBeVisible();
-  await expect(editor.getByRole('status')).toContainText('Сохранено');
+  await expect(editor.getByTestId('save-status')).toContainText('Сохранено');
 
   // Запись 2 с тегом «дом».
   await editor.getByRole('button', { name: 'Создать новую запись' }).click();
@@ -229,7 +210,7 @@ test('фильтр ленты по тегу: чип в «Фильтрах» от
   await input.fill('дом');
   await input.press('Enter');
   await expect(editor.getByRole('button', { name: 'Убрать дом' })).toBeVisible();
-  await expect(editor.getByRole('status')).toContainText('Сохранено');
+  await expect(editor.getByTestId('save-status')).toContainText('Сохранено');
 
   await page.getByRole('tab', { name: 'Дневник' }).click();
   await expect(page.getByText('Записей: 2')).toBeVisible();

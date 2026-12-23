@@ -7,6 +7,7 @@ import type { GhostStats } from '@/entities/tag/usage';
 import type { EntriesRepo } from '@/storage/entries-repo';
 import { StorageQuotaError, withQuotaGuard } from '@/storage/quota';
 import type { TagsRepo } from '@/storage/tags-repo';
+import { t } from '@/i18n';
 
 /**
  * Состояние экрана (ADR-001: Zustand на 4 поля, без Redux).
@@ -106,7 +107,7 @@ export interface DiaryState {
 function describeError(error: unknown): string {
   if (error instanceof StorageQuotaError) return error.message;
   if (error instanceof Error) return error.message;
-  return 'Неизвестная ошибка хранилища';
+  return t('store.unknownError');
 }
 
 /** Пустая запись: ничего не введено (заголовок, текст, настроение, теги, ссылки). */

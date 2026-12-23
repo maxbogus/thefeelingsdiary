@@ -1,5 +1,6 @@
 import type { Entry, Mood } from '@/entities/entry/schema';
 import { groupByDay, groupByMonth, groupByYear } from '@/entities/entry/group';
+import { getLocale } from '@/i18n/locale';
 
 /**
  * Агрегация настроения по периодам (TFD-2.13).
@@ -119,7 +120,9 @@ export function moodByTag(entries: readonly Entry[], select: TagSelector): TagMo
       const counts = moodCounts(group);
       return { tag, mood: dominantMood(counts), counts, total: group.length };
     })
-    .sort((left, right) => right.total - left.total || left.tag.localeCompare(right.tag, 'ru'));
+    .sort(
+      (left, right) => right.total - left.total || left.tag.localeCompare(right.tag, getLocale()),
+    );
 }
 
 /** Настроение по дню (для календаря и «года в пикселях»). */
@@ -144,7 +147,10 @@ export function dailyMood(entries: readonly Entry[]): DayMood[] {
     });
 }
 
-const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'] as const;
+const WEEKDAYS: Record<'ru' | 'en', readonly string[]> = {
+  ru: ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'],
+  en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+};
 
 /** Настроение по дню недели (понедельник → воскресенье). */
 export interface WeekdayMood {
@@ -171,7 +177,7 @@ export function weekdayMood(entries: readonly Entry[]): WeekdayMood[] {
     const counts = moodCounts(group);
     return {
       weekday,
-      label: WEEKDAYS[weekday] ?? '',
+      label: WEEKDAYS[getLocale()][weekday] ?? '',
       mood: dominantMood(counts),
       counts,
       total: group.length,

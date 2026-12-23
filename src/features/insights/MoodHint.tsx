@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { Mood } from '@/entities/entry/schema';
-import { MOOD_LABELS } from '@/features/mood/moods';
+import { moodLabel } from '@/features/mood/moods';
+import { t } from '@/i18n';
 
 /**
  * Подсказка настроения у редактора (TFD-2.4, US-8; дельта — TFD-2.12).
@@ -23,16 +24,16 @@ export interface MoodHintProps {
 }
 
 export function MoodHint({ mood, source, selected, onApply }: MoodHintProps): ReactElement {
-  const sourceLabel = source === 'model' ? 'модель' : 'правила';
+  const sourceLabel = source === 'model' ? t('moodHint.source.model') : t('moodHint.source.rules');
 
   // Настроение ещё не выбрано — показываем догадку с кнопкой применения.
   if (selected === null) {
     return (
-      <div className="mood-hint" role="status">
-        <span className="mood-hint__text">Похоже на «{MOOD_LABELS[mood]}»</span>
+      <div className="mood-hint" role="status" data-testid="mood-hint">
+        <span className="mood-hint__text">{t('moodHint.suggest', { mood: moodLabel(mood) })}</span>
         <span className="mood-hint__source">{sourceLabel}</span>
         <button type="button" className="link mood-hint__apply" onClick={onApply}>
-          Применить
+          {t('moodHint.apply')}
         </button>
       </div>
     );
@@ -41,11 +42,15 @@ export function MoodHint({ mood, source, selected, onApply }: MoodHintProps): Re
   // Настроение выбрано — показываем дельту «своё ↔ машинное», без применения.
   const agree = selected === mood;
   return (
-    <div className={`mood-hint${agree ? ' mood-hint--agree' : ' mood-hint--diff'}`} role="status">
+    <div
+      className={`mood-hint${agree ? ' mood-hint--agree' : ' mood-hint--diff'}`}
+      role="status"
+      data-testid="mood-hint"
+    >
       <span className="mood-hint__text">
         {agree
-          ? `Совпало с подсказкой: «${MOOD_LABELS[mood]}»`
-          : `Вы выбрали «${MOOD_LABELS[selected]}», подсказка — «${MOOD_LABELS[mood]}»`}
+          ? t('moodHint.agree', { mood: moodLabel(mood) })
+          : t('moodHint.diff', { selected: moodLabel(selected), mood: moodLabel(mood) })}
       </span>
       <span className="mood-hint__source">{sourceLabel}</span>
     </div>

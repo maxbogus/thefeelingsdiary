@@ -8,8 +8,9 @@ import { formatDate, preview } from '@/features/list/entry-format';
 import { PAGE_SIZE } from '@/features/list/feed';
 import { ListFilters } from '@/features/list/ListFilters';
 import { useInfiniteFeed } from '@/features/list/useInfiniteFeed';
-import { MOOD_LABELS } from '@/features/mood/moods';
+import { moodLabel } from '@/features/mood/moods';
 import { SearchBox } from '@/features/search/SearchBox';
+import { t } from '@/i18n';
 
 /**
  * Список записей: месяцы → дни → карточки, с фильтрами и бесконечной лентой
@@ -38,11 +39,11 @@ export interface EntryListProps {
 }
 
 function titleOf(entry: Entry): string {
-  return entry.title === '' ? 'без названия' : `«${entry.title}»`;
+  return entry.title === '' ? t('list.untitled') : t('list.titleQuoted', { title: entry.title });
 }
 
 function moodOf(entry: Entry): string {
-  return entry.mood === null ? 'не выбрано' : MOOD_LABELS[entry.mood];
+  return entry.mood === null ? t('list.moodNotSet') : moodLabel(entry.mood);
 }
 
 interface EntryRowProps {
@@ -73,7 +74,7 @@ function Highlighted({
     <>
       {highlightSegments(text, query).map((segment, index) =>
         segment.match ? (
-          <mark key={index} className="search__hit">
+          <mark key={index} className="search__hit" data-testid="search-hit">
             {segment.text}
           </mark>
         ) : (
@@ -87,7 +88,7 @@ function Highlighted({
 /** Одна карточка: кликабельна целиком, удаление — отдельная зона (TFD-1.21). */
 function EntryRow({ entry, selected, query, onSelect, onDelete }: EntryRowProps): ReactElement {
   return (
-    <li className={`entry${selected ? ' entry--active' : ''}`}>
+    <li className={`entry${selected ? ' entry--active' : ''}`} data-testid="entry">
       {/*
        * Вся карточка — одна кнопка: дата тоже внутри, поэтому целиться в строку
        * проще, чем в узкий прямоугольник текста.
@@ -95,14 +96,17 @@ function EntryRow({ entry, selected, query, onSelect, onDelete }: EntryRowProps)
       <button
         type="button"
         className="entry__open"
-        aria-label={`Открыть запись ${titleOf(entry)}. Настроение: ${moodOf(entry)}`}
+        aria-label={t('list.openEntryAria', { title: titleOf(entry), mood: moodOf(entry) })}
         onClick={() => {
           onSelect(entry.id);
         }}
       >
         <span className={`dot dot--${entry.mood ?? 'none'}`} aria-hidden="true" />
-        <span className="entry__title">
-          <Highlighted text={entry.title === '' ? 'Без названия' : entry.title} query={query} />
+        <span className="entry__title" data-testid="entry-title">
+          <Highlighted
+            text={entry.title === '' ? t('list.untitledTitle') : entry.title}
+            query={query}
+          />
         </span>
         <span className="entry__text">
           <Highlighted text={preview(entry.text)} query={query} />
@@ -115,13 +119,13 @@ function EntryRow({ entry, selected, query, onSelect, onDelete }: EntryRowProps)
       <button
         type="button"
         className="entry__delete"
-        aria-label={`Удалить запись ${titleOf(entry)}`}
+        aria-label={t('list.deleteEntryAria', { title: titleOf(entry) })}
         onClick={(event: MouseEvent<HTMLButtonElement>) => {
           event.stopPropagation();
           onDelete(entry.id);
         }}
       >
-        Удалить
+        {t('list.delete')}
       </button>
     </li>
   );
@@ -156,7 +160,7 @@ export function EntryList({
   const nothingMatched = entries.length > 0 && feed.total === 0;
 
   return (
-    <section className="list" aria-label="Записи">
+    <section className="list" aria-label={t('list.title')}>
       {/* Поиск и фильтры висят над лентой и не скроллятся: сам скролл живёт
           в `.list__scroll`, поэтому шапка списка остаётся на месте. */}
       <div className="list__tools">
@@ -164,7 +168,7 @@ export function EntryList({
             настроения всегда виден в панели редактора, поэтому кнопка скрыта
             CSS и не дублирует создание (TFD-1.40). */}
         <button type="button" className="button list__add" onClick={onCreate}>
-          Создать запись
+          {t('list.addEntry')}
         </button>
 
         <SearchBox
@@ -190,12 +194,12 @@ export function EntryList({
 
       <div className="list__scroll" ref={listRef}>
         {entries.length === 0 ? (
-          <p className="empty">Записей пока нет. Создайте первую запись.</p>
+          <p className="empty">{t('list.empty')}</p>
         ) : nothingMatched ? (
           <p className="empty">
             {normalizedQuery !== ''
-              ? `Ничего не найдено по запросу «${query.trim()}».`
-              : 'Под фильтр ничего не подошло.'}{' '}
+              ? t('list.noMatchQuery', { query: query.trim() })
+              : t('list.noMatchFilter')}{' '}
             <button
               type="button"
               className="link"
@@ -203,20 +207,20 @@ export function EntryList({
                 onFilterChange(EMPTY_FILTER);
               }}
             >
-              {normalizedQuery !== '' ? 'Сбросить поиск' : 'Сбросить фильтр'}
+              {normalizedQuery !== '' ? t('list.resetSearch') : t('list.resetFilter')}
             </button>
           </p>
         ) : (
           <>
             {feed.months.map((month) => (
-              <section key={month.key} className="month">
-                <h2 className="month__title">
+              <section key={month.key} className="month" data-testid="month">
+                <h2 className="month__title" data-testid="month-title">
                   {month.label}
                   <span className="month__count">{month.total}</span>
                 </h2>
                 {month.days.map((day) => (
                   <div key={day.key} className="day">
-                    <h3 className="day__title">
+                    <h3 className="day__title" data-testid="day-title">
                       {day.label}
                       <span className="day__count">{day.entries.length}</span>
                     </h3>
@@ -246,7 +250,7 @@ export function EntryList({
                   className="button button--ghost"
                   onClick={loadMore}
                 >
-                  Показать ещё {Math.min(PAGE_SIZE, feed.total - feed.shown)}
+                  {t('list.loadMore', { count: Math.min(PAGE_SIZE, feed.total - feed.shown) })}
                 </button>
               </div>
             ) : null}

@@ -5,9 +5,11 @@ import { App } from '@/app/App';
 import { useDiary } from '@/app/store';
 import { EMPTY_FILTER } from '@/entities/entry/filter';
 import { openTfdDatabase } from '@/storage/db';
+import { setLocale } from '@/i18n';
 
 /** Чистим хранилище между тестами: имя БД у приложения фиксированное. */
 beforeEach(async () => {
+  setLocale('ru');
   useDiary.setState({
     repo: null,
     entries: [],
@@ -331,5 +333,24 @@ describe('App', () => {
     expect(entryTab).toHaveAttribute('aria-selected', 'true');
     expect(entryTab).toHaveTextContent(/\d{2}\.\d{2}\.\d{4} \d{2}:\d{2}/);
     expect(useDiary.getState().selectedId).not.toBeNull();
+  });
+
+  it('переключает язык интерфейса на английский (RU по умолчанию)', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    await screen.findByRole('heading', { name: 'Feelings diary' });
+
+    // По умолчанию интерфейс русский.
+    expect(screen.getByRole('tab', { name: 'Дневник' })).toBeVisible();
+    expect(document.documentElement.lang).toBe('ru');
+
+    await user.click(screen.getByRole('tab', { name: 'Настройки' }));
+    const panel = screen.getByRole('region', { name: 'Язык' });
+    await user.click(within(panel).getByRole('radio', { name: 'English' }));
+
+    // Дерево перерисовалось по-английски, <html lang> обновился.
+    expect(await screen.findByRole('tab', { name: 'Diary' })).toBeVisible();
+    expect(screen.getByRole('tab', { name: 'Settings' })).toHaveAttribute('aria-selected', 'true');
+    expect(document.documentElement.lang).toBe('en');
   });
 });

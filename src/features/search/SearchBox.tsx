@@ -1,4 +1,5 @@
 import type { ReactElement } from 'react';
+import { t } from '@/i18n';
 
 /**
  * Поле поиска по записям (TFD-1.7).
@@ -25,8 +26,8 @@ export function SearchBox({ value, onChange, resultCount }: SearchBoxProps): Rea
       <input
         type="search"
         className="search__input"
-        aria-label="Поиск по записям"
-        placeholder="Поиск по заголовку и тексту"
+        aria-label={t('search.label')}
+        placeholder={t('search.placeholder')}
         value={value}
         onChange={(event) => {
           onChange(event.target.value);
@@ -41,13 +42,13 @@ export function SearchBox({ value, onChange, resultCount }: SearchBoxProps): Rea
             onChange('');
           }}
         >
-          Очистить
+          {t('search.clear')}
         </button>
       ) : null}
 
       {active ? (
         <p className="search__count" role="status">
-          {`Найдено: ${String(resultCount)}`}
+          {t('search.found', { count: resultCount })}
         </p>
       ) : null}
     </div>

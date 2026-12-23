@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import { useRegisterSW } from 'virtual:pwa-register/react';
+import { t } from '@/i18n';
 
 /**
  * Экран обновления PWA (TFD-1.10).
@@ -19,7 +20,7 @@ export function UpdatePrompt(): ReactElement | null {
 
   return (
     <div className="toast" role="status">
-      <span className="toast__text">Доступно обновление</span>
+      <span className="toast__text">{t('pwa.updateAvailable')}</span>
       <button
         type="button"
         className="toast__action"
@@ -27,7 +28,7 @@ export function UpdatePrompt(): ReactElement | null {
           void updateServiceWorker(true);
         }}
       >
-        Обновить
+        {t('pwa.update')}
       </button>
     </div>
   );

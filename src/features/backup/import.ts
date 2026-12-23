@@ -4,6 +4,7 @@ import { convertLegacyTags, hasLegacyTagFields } from '@/entities/tag/legacy';
 import { TagSchema, type Tag } from '@/entities/tag/schema';
 import type { EntriesRepo } from '@/storage/entries-repo';
 import type { TagsRepo } from '@/storage/tags-repo';
+import { t } from '@/i18n';
 
 /**
  * Импорт JSON-копии дневника (TFD-1.8).
@@ -39,7 +40,7 @@ export function parseDiaryImport(text: string): ParsedImport {
   try {
     json = JSON.parse(text);
   } catch {
-    return { ok: false, errors: ['Файл не является корректным JSON.'] };
+    return { ok: false, errors: [t('import.invalidJson')] };
   }
 
   const parsed = DiaryEnvelopeSchema.safeParse(json);
@@ -48,7 +49,7 @@ export function parseDiaryImport(text: string): ParsedImport {
       ok: false,
       errors: parsed.error.issues.map(
         (issue) =>
-          `${issue.path.join('.') === '' ? 'файл' : issue.path.join('.')}: ${issue.message}`,
+          `${issue.path.join('.') === '' ? t('import.file') : issue.path.join('.')}: ${issue.message}`,
       ),
     };
   }
@@ -112,7 +113,7 @@ export async function importDiary(
     if (!parsed.success) {
       invalid += 1;
       errors.push(
-        `${describeEntry(raw)}: ${parsed.error.issues[0]?.message ?? 'не соответствует схеме'}`,
+        `${describeEntry(raw)}: ${parsed.error.issues[0]?.message ?? t('import.schemaMismatch')}`,
       );
       continue;
     }
@@ -120,7 +121,7 @@ export async function importDiary(
     const entry = parsed.data;
     if (existingIds.has(entry.id) || seen.has(entry.id)) {
       skipped += 1;
-      errors.push(`пропущен дубль id ${entry.id}`);
+      errors.push(t('import.duplicate', { id: entry.id }));
       continue;
     }
 
@@ -165,7 +166,7 @@ export async function importTags(
 function describeEntry(raw: unknown): string {
   if (typeof raw === 'object' && raw !== null && 'id' in raw) {
     const id: unknown = raw.id;
-    if (typeof id === 'string' && id !== '') return `запись ${id}`;
+    if (typeof id === 'string' && id !== '') return t('import.entryWithId', { id });
   }
-  return 'запись';
+  return t('import.entry');
 }

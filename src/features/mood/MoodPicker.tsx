@@ -1,6 +1,7 @@
 import type { ReactElement } from 'react';
 import type { Mood } from '@/entities/entry/schema';
-import { MOODS } from '@/features/mood/moods';
+import { MOODS, moodLabel } from '@/features/mood/moods';
+import { t } from '@/i18n';
 
 /**
  * Пикер настроения (TFD-1.6, TFD-1.7 review): чипы как у фильтра списка —
@@ -16,15 +17,15 @@ export interface MoodPickerProps {
   readonly onChange: (mood: Mood | null) => void;
 }
 
-const OPTIONS: readonly { readonly value: Mood | 'none'; readonly label: string }[] = [
-  ...MOODS.map(({ mood, label }) => ({ value: mood, label })),
-  { value: 'none', label: 'Без настроения' },
-];
-
 export function MoodPicker({ value, onChange }: MoodPickerProps): ReactElement {
+  const options: readonly { readonly value: Mood | 'none'; readonly label: string }[] = [
+    ...MOODS.map((mood) => ({ value: mood, label: moodLabel(mood) })),
+    { value: 'none', label: t('mood.none') },
+  ];
+
   return (
-    <div className="mood" role="group" aria-label="Настроение">
-      {OPTIONS.map((option) => {
+    <div className="mood" role="group" aria-label={t('mood.title')}>
+      {options.map((option) => {
         const active = option.value === 'none' ? value === null : value === option.value;
         return (
           <button

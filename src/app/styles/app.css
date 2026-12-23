@@ -1355,70 +1355,6 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.links-field {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1);
-}
-
-.tag-field__label {
-  font: var(--type-entry-title);
-  color: var(--color-text-muted);
-  min-width: 72px;
-}
-
-.tag-field__remove {
-  border: none;
-  background: none;
-  cursor: pointer;
-  color: var(--color-text-faint);
-  padding: 0;
-  line-height: 1;
-}
-
-.tag-field__input {
-  flex: 1 1 160px;
-  min-width: 120px;
-  border: none;
-  border-bottom: 1px dashed var(--color-border);
-  background: transparent;
-  font: var(--type-entry-text);
-  color: var(--color-text);
-  padding: 2px 0;
-}
-
-.links-field {
-  flex-direction: column;
-  align-items: stretch;
-}
-
-.links-field__list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.links-field__item {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  font: var(--type-entry-text);
-  word-break: break-all;
-}
-
-.links-field__item a {
-  color: var(--color-text-muted);
-}
-
-.links-field__error {
-  color: var(--color-terrible);
-  font: var(--type-entry-text);
-}
-
 /* ---------- единое поле тегов записи (ADR-008) ---------- */
 .tags-field {
   display: flex;
@@ -1767,4 +1703,77 @@
 
 .insights__section-summary .insights__heading {
   margin: 0;
+}
+
+/* ---------- выбор темы оформления (сегментированный контрол) ----------
+   Свотчи — превью обеих тем одновременно, поэтому цвета литеральные, а не
+   `--color-*` (те зависит от активной темы и превратила бы «светлый» превью в
+   тёмный). Остальное — через токены. */
+.theme-picker__options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+}
+
+.theme-picker__option {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.theme-picker__option[data-active='true'] {
+  border-color: var(--color-text);
+  color: var(--color-text);
+}
+
+.theme-picker__option:focus-within {
+  outline: 2px solid var(--color-text);
+  outline-offset: 2px;
+}
+
+.theme-picker__input {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.theme-picker__swatch {
+  width: 100%;
+  height: 36px;
+  border-radius: 6px;
+  border: 1px solid var(--color-border);
+}
+
+.theme-picker__swatch--light {
+  background: #ffffff;
+  box-shadow: inset 0 -10px 0 #f6f6f6;
+}
+
+.theme-picker__swatch--dark {
+  background: #17181a;
+  box-shadow: inset 0 -10px 0 #232529;
+}
+
+.theme-picker__swatch--system {
+  background: linear-gradient(90deg, #ffffff 50%, #17181a 50%);
+}
+
+.theme-picker__label {
+  font: var(--type-button);
+}
+
+.theme-picker__option[data-active='true'] .theme-picker__label {
+  font-weight: 700;
 }

@@ -27,6 +27,9 @@ form-action 'self'
 
 - `script-src 'self' 'wasm-unsafe-eval'` — **без** `'unsafe-inline'`; `'wasm-unsafe-eval'`
   обязателен для `onnxruntime-web` (ADR-003), без него инференс не стартует.
+- При сборке с `VITE_YM_COUNTER_ID` (ADR-007) в `script-src` добавляются домены
+  Метрики и `'unsafe-eval'` (её `util.js` вызывает `eval`); без счётчика — строгая
+  политика `'self'` без eval.
 - `connect-src 'self'` + `default-src 'self'` — сеть только на свой origin; чужие
   запросы блокируются и политикой, и e2e (`e2e/privacy.spec.ts`).
 - `img-src 'self' data:` — иконки/инлайн `data:` разрешены, сторонние — нет.

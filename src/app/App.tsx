@@ -33,7 +33,16 @@ import { DevPanel } from '@/ml/DevPanel';
 import { BenchPanel } from '@/ml/BenchPanel';
 import { ensureMlState, type MlState } from '@/ml/state';
 import { DEFAULT_SETTINGS, loadSettings, saveSettings, type MlSettings } from '@/ml/settings';
-import { applyTheme, loadTheme, saveTheme, type Theme } from '@/features/theme/theme';
+import {
+  applyTheme,
+  loadTheme,
+  saveTheme,
+  watchSystemTheme,
+  type Theme,
+} from '@/features/theme/theme';
+import { ThemePicker } from '@/features/theme/ThemePicker';
+import { useLocale, loadLocale, saveLocale, setLocale, t, type Locale } from '@/i18n';
+import { LanguagePicker } from '@/features/locale/LanguagePicker';
 import {
   applyMigration,
   backupLegacyRaw,
@@ -130,6 +139,8 @@ export function App(): ReactElement {
   const [settings, setSettings] = useState<MlSettings>(DEFAULT_SETTINGS);
   // Тема оформления: светлая палитра по умолчанию, тёмная — опт-ин.
   const [theme, setTheme] = useState<Theme>('light');
+  // Локаль интерфейса: подписка на смену языка (перерисовывает всё дерево).
+  const locale = useLocale();
   const dbRef = useRef<IDBPDatabase<TfdDatabase> | null>(null);
   const repoRef = useRef<EntriesRepo | null>(null);
   const tagsRepoRef = useRef<TagsRepo | null>(null);
@@ -164,9 +175,9 @@ export function App(): ReactElement {
       await refresh();
       await refreshTags();
       useDiary.getState().setTagAliases(await loadTagAliases(db));
-      setNotice('Теги объединены.');
+      setNotice(t('app.notice.tagsMerged'));
     } catch (failure) {
-      setNotice(failure instanceof Error ? failure.message : 'Не удалось объединить теги');
+      setNotice(failure instanceof Error ? failure.message : t('app.notice.tagsMergeFailed'));
     }
   };
   // Тема: применяем сразу и пишем в meta.theme, не дожидаясь записи на диск.
@@ -175,6 +186,12 @@ export function App(): ReactElement {
     applyTheme(next);
     const currentDb = dbRef.current;
     if (currentDb !== null) void saveTheme(currentDb, next).catch(() => undefined);
+  };
+  // Язык: применяем сразу (перерисовка через useLocale) и пишем в meta.locale.
+  const handleLocaleChange = (next: Locale): void => {
+    setLocale(next);
+    const currentDb = dbRef.current;
+    if (currentDb !== null) void saveLocale(currentDb, next).catch(() => undefined);
   };
   // Скроллер ленты: окно `.list__scroll` (поиск и фильтры висят над ним) —
   // от него зависят и липкие заголовки дат, и сентинел инфинити-скролла.
@@ -235,6 +252,13 @@ export function App(): ReactElement {
             applyTheme(stored);
           })
           .catch(() => undefined);
+        // Язык интерфейса: читаем и применяем; дефолт — русский.
+        void loadLocale(db)
+          .then((stored) => {
+            if (isCancelled()) return;
+            setLocale(stored);
+          })
+          .catch(() => undefined);
         await init(repo, tagsRepo);
         useDiary.getState().setTagAliases(await loadTagAliases(db));
         if (isCancelled()) return;
@@ -262,7 +286,7 @@ export function App(): ReactElement {
       } catch (failure) {
         if (isCancelled()) return;
         setBootMessage(
-          failure instanceof Error ? failure.message : 'Не удалось открыть хранилище браузера',
+          failure instanceof Error ? failure.message : t('app.notice.storageOpenFailed'),
         );
         setStage('error');
       }
@@ -272,6 +296,15 @@ export function App(): ReactElement {
       cancellationRef.current = true;
     };
   }, [init]);
+
+  // Системная тема (system): при смене prefers-color-scheme перекрашиваем
+  // документ, не трогая сохранённый выбор пользователя.
+  useEffect(() => {
+    if (theme !== 'system') return undefined;
+    return watchSystemTheme((prefersDark) => {
+      applyTheme('system', prefersDark);
+    });
+  }, [theme]);
 
   // Применяем согласие на статистику (ADR-007): granted → лениво грузим Метрику,
   // иначе — чистим оставшиеся следы. На монтировании consent ещё undefined,
@@ -351,7 +384,7 @@ export function App(): ReactElement {
     }
     const applied = await applyMigration(db, repo, plan);
     await useDiary.getState().refresh();
-    setNotice(`Перенесено записей: ${String(applied.migrated)}. Старые данные не тронуты.`);
+    setNotice(t('app.notice.migrationApplied', { count: applied.migrated }));
     setStage('diary');
   };
 
@@ -367,7 +400,7 @@ export function App(): ReactElement {
   if (stage === 'booting') {
     return (
       <main className="boot" aria-busy="true">
-        <p>Открываю дневник…</p>
+        <p>{t('app.boot.loading')}</p>
       </main>
     );
   }
@@ -375,12 +408,9 @@ export function App(): ReactElement {
   if (stage === 'error') {
     return (
       <main className="boot boot--error" role="alert">
-        <h1>Не удалось открыть хранилище</h1>
-        <p>{bootMessage ?? 'Неизвестная ошибка'}</p>
-        <p>
-          Приложение не будет писать в браузер, пока проблема не решена: так записи не потеряются
-          молча.
-        </p>
+        <h1>{t('app.error.title')}</h1>
+        <p>{bootMessage ?? t('app.error.unknown')}</p>
+        <p>{t('app.error.body')}</p>
       </main>
     );
   }
@@ -446,14 +476,14 @@ export function App(): ReactElement {
     if (file === undefined) return;
     const repo = repoRef.current;
     if (repo === null) {
-      setNotice('Дневник ещё не готов к импорту.');
+      setNotice(t('app.notice.notReadyImport'));
       return;
     }
 
     const text = await file.text();
     const parsed = parseDiaryImport(text);
     if (!parsed.ok) {
-      setNotice(`Импорт не выполнен: ${parsed.errors.slice(0, 3).join('; ')}`);
+      setNotice(t('app.notice.importFailed', { errors: parsed.errors.slice(0, 3).join('; ') }));
       return;
     }
 
@@ -467,10 +497,10 @@ export function App(): ReactElement {
     await refresh();
     await refreshTags();
 
-    const parts = [`добавлено ${String(report.imported)} из ${String(report.total)}`];
-    if (report.skipped > 0) parts.push(`дублей ${String(report.skipped)}`);
-    if (report.invalid > 0) parts.push(`ошибок ${String(report.invalid)}`);
-    setNotice(`Импорт: ${parts.join(', ')}.`);
+    const parts = [t('app.import.added', { imported: report.imported, total: report.total })];
+    if (report.skipped > 0) parts.push(t('app.import.duplicates', { count: report.skipped }));
+    if (report.invalid > 0) parts.push(t('app.import.errors', { count: report.invalid }));
+    setNotice(t('app.import.summary', { parts: parts.join(', ') }));
   };
 
   return (
@@ -514,7 +544,7 @@ export function App(): ReactElement {
             />
           ) : null}
 
-          <nav className="tabs" role="tablist" aria-label="Разделы">
+          <nav className="tabs" role="tablist" aria-label={t('app.tabs.label')}>
             <button
               type="button"
               role="tab"
@@ -527,7 +557,7 @@ export function App(): ReactElement {
                 setScreen('list');
               }}
             >
-              Дневник
+              {t('app.tabs.diary')}
             </button>
             {/* Таб записи (TFD-2.15): без выбора — «Новая запись» (пикер), со
                 выбором — «Запись» с датой и временем. Открывается на весь экран. */}
@@ -548,10 +578,11 @@ export function App(): ReactElement {
               }}
             >
               {selected === null ? (
-                'Новая запись'
+                t('app.tabs.newEntry')
               ) : (
                 <>
-                  Запись <span className="tabs__date">{formatDateTime(selected.createdAt)}</span>
+                  {t('app.tabs.entry')}{' '}
+                  <span className="tabs__date">{formatDateTime(selected.createdAt)}</span>
                 </>
               )}
             </button>
@@ -566,7 +597,7 @@ export function App(): ReactElement {
                 setView('insights');
               }}
             >
-              Анализ
+              {t('app.tabs.insights')}
             </button>
             <button
               type="button"
@@ -579,7 +610,7 @@ export function App(): ReactElement {
                 setView('data');
               }}
             >
-              Данные
+              {t('app.tabs.data')}
             </button>
             <button
               type="button"
@@ -592,7 +623,7 @@ export function App(): ReactElement {
                 setView('settings');
               }}
             >
-              Настройки
+              {t('app.tabs.settings')}
             </button>
           </nav>
 
@@ -612,23 +643,8 @@ export function App(): ReactElement {
               aria-labelledby="tab-settings"
               className="settings"
             >
-              <section className="ml-panel" aria-label="Тема оформления">
-                <p className="ml-panel__title">Тема оформления</p>
-                <p className="ml-panel__text">
-                  {theme === 'dark' ? 'Включена тёмная тема' : 'Включена светлая тема'}
-                </p>
-                <div className="ml-panel__actions">
-                  <button
-                    type="button"
-                    className="link"
-                    onClick={() => {
-                      handleThemeChange(theme === 'dark' ? 'light' : 'dark');
-                    }}
-                  >
-                    {theme === 'dark' ? 'Светлая тема' : 'Тёмная тема'}
-                  </button>
-                </div>
-              </section>
+              <ThemePicker theme={theme} onChange={handleThemeChange} />
+              <LanguagePicker locale={locale} onChange={handleLocaleChange} />
               {ANALYTICS_CONFIGURED ? (
                 <AnalyticsPanel
                   consent={analyticsConsent}
@@ -672,40 +688,40 @@ export function App(): ReactElement {
             </div>
           ) : view === 'data' ? (
             <div id="panel-data" role="tabpanel" aria-labelledby="tab-data" className="data">
-              <section className="ml-panel" aria-label="Данные дневника">
-                <p className="ml-panel__title">Данные дневника</p>
+              <section className="ml-panel" aria-label={t('app.data.title')}>
+                <p className="ml-panel__title">{t('app.data.title')}</p>
                 <p
                   className="ml-panel__text"
-                  title={persisted === true ? 'Защищён от автоматической очистки' : undefined}
+                  title={persisted === true ? t('app.data.persistedHint') : undefined}
                 >
-                  Дневник хранится на этом устройстве
+                  {t('app.data.storedLocally')}
                 </p>
                 <div className="ml-panel__actions">
                   <button
                     type="button"
                     className="link"
-                    title="Импортировать копию дневника из JSON"
+                    title={t('app.data.importTitle')}
                     onClick={() => {
                       fileInputRef.current?.click();
                     }}
                   >
-                    Импорт JSON
+                    {t('app.data.importJson')}
                   </button>
                   <button type="button" className="link" onClick={handleExportMarkdown}>
-                    Скачать Markdown
+                    {t('app.data.downloadMarkdown')}
                   </button>
                   <button type="button" className="link" onClick={handlePrint}>
-                    Печать в PDF
+                    {t('app.data.printPdf')}
                   </button>
                   <button
                     type="button"
                     className="link"
-                    title="Сохранить копию дневника в JSON"
+                    title={t('app.data.saveTitle')}
                     onClick={() => {
                       downloadDiaryJson(entries, tags);
                     }}
                   >
-                    Сохранить копию
+                    {t('app.data.saveBackup')}
                     {estimate?.usage == null ? '' : ` (${formatBytes(estimate.usage)})`}
                   </button>
                 </div>
@@ -716,11 +732,11 @@ export function App(): ReactElement {
                     <a
                       className="link"
                       href={LEGACY_BACKUP_URL}
-                      title="Открыть старую версию, чтобы забрать старые записи"
+                      title={t('app.data.legacyTitle')}
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      Старая версия
+                      {t('app.data.legacyLink')}
                     </a>
                   </p>
                 ) : null}
@@ -729,6 +745,7 @@ export function App(): ReactElement {
                   type="file"
                   accept="application/json,.json"
                   hidden
+                  data-testid="import-file"
                   onChange={(event) => {
                     void handleImportFile(event.target.files?.[0]);
                     event.target.value = '';
@@ -764,9 +781,9 @@ export function App(): ReactElement {
 
               <div className="shell__editor">
                 {selected === null ? (
-                  <p className="empty">Создайте запись — она откроется в редакторе.</p>
+                  <p className="empty">{t('app.diary.empty')}</p>
                 ) : (
-                  <Suspense fallback={<p className="empty">Загружаю редактор…</p>}>
+                  <Suspense fallback={<p className="empty">{t('app.diary.loadingEditor')}</p>}>
                     <EntryEditor
                       key={selected.id}
                       entry={selected}
@@ -802,8 +819,8 @@ export function App(): ReactElement {
 
         {/* После удаления: тост вместо модального confirm (TFD-1.22). */}
         {lastDeleted === null ? null : (
-          <div className="toast" role="status">
-            <span className="toast__text">Запись удалена</span>
+          <div className="toast" role="status" data-testid="toast">
+            <span className="toast__text">{t('app.toast.deleted')}</span>
             <button
               type="button"
               className="toast__action"
@@ -811,12 +828,12 @@ export function App(): ReactElement {
                 void restoreLastDeleted();
               }}
             >
-              Отменить
+              {t('app.toast.undo')}
             </button>
             <button
               type="button"
               className="toast__close"
-              aria-label="Скрыть уведомление"
+              aria-label={t('app.toast.dismiss')}
               onClick={dismissDeleted}
             >
               ×
@@ -840,7 +857,7 @@ export function App(): ReactElement {
           <a
             href="https://github.com/maxbogus/thefeelingsdiary"
             aria-label="GitHub"
-            title="Open source — исходный код"
+            title={t('app.footer.openSource')}
             target="_blank"
             rel="noopener noreferrer"
           >
@@ -857,13 +874,13 @@ export function App(): ReactElement {
         </div>
         {/* Обратная связь (TFD-3.11): статические ссылки, без сервера и запросов. */}
         <div className="app-footer__feedback">
-          <span className="app-footer__feedback-label">Обратная связь:</span>
-          <a href="mailto:maxbogus@vk.com" aria-label="Написать на почту">
+          <span className="app-footer__feedback-label">{t('app.footer.feedback')}</span>
+          <a href="mailto:maxbogus@vk.com" aria-label={t('app.footer.email')}>
             maxbogus@vk.com
           </a>
           <a
             href="https://t.me/maxbogus"
-            aria-label="Написать в Telegram"
+            aria-label={t('app.footer.telegram')}
             target="_blank"
             rel="noopener noreferrer"
           >
