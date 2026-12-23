@@ -1,13 +1,15 @@
 #!/usr/bin/env node
 /**
- * Гейт приватности (TFD-1.9).
+ * Гейт приватности (TFD-1.9, ADR-007).
  *
- * Контракт SPEC §6: 0 запросов к сторонним origin, аналитики нет (Яндекс.Метрика
- * и Webvisor удалены), referrer не утекает, сборка идёт со строгим CSP.
+ * Контракт SPEC §6: без согласия — 0 запросов к сторонним origin; аналитика
+ * (Яндекс.Метрика) живёт только в consent-модуле `src/features/analytics/`,
+ * Webvisor выключен; referrer не утекает; сборка идёт со строгим CSP.
  * Проверки:
- *   1. в `src/`, `index.html` и `dist/` (если он есть) нет строк
- *      `metrika`/`webvisor`/`mc.yandex` (тестовые файлы пропускаем — они не
- *      поставляются в бандл);
+ *   1. строки `metrika`/`webvisor`/`mc.yandex` в `src/` и `index.html` есть
+ *      ТОЛЬКО в `src/features/analytics/` (тестовые файлы пропускаем — они не
+ *      поставляются в бандл); runtime-гарантию «0 cross-origin без согласия»
+ *      даёт e2e (`e2e/privacy.spec.ts`);
  *   2. `index.html` содержит `<meta name="referrer" content="no-referrer">`;
  *   3. в собранном `dist/index.html` есть CSP-meta с нужными директивами.
  *
@@ -21,6 +23,8 @@ const SRC_DIR = 'src';
 const INDEX = 'index.html';
 const DIST_DIR = 'dist';
 const DIST_INDEX = join(DIST_DIR, 'index.html');
+/** Единственное место, где допустима аналитика (ADR-007). */
+const ALLOWED_ANALYTICS_DIR = join('src', 'features', 'analytics');
 
 /** Строки аналитики, которых не должно быть ни в исходниках, ни в сборке. */
 const ANALYTICS = [/metrika/i, /webvisor/i, /mc\.yandex/i];
@@ -51,23 +55,31 @@ function listFiles(dir, keep) {
   return files;
 }
 
-function scanAnalytics(files, label) {
-  for (const file of files) {
+/** Файл лежит в consent-модуле аналитики (единственное место, где она разрешена). */
+function isAllowedAnalyticsPath(file) {
+  const normalized = file.replaceAll('\\', '/');
+  const allowed = ALLOWED_ANALYTICS_DIR.replaceAll('\\', '/');
+  return normalized.startsWith(`${allowed}/`);
+}
+
+/**
+ * Аналитика разрешена ровно в одном модуле (ADR-007) и только за согласием.
+ * В остальных файлах строки `metrika`/`mc.yandex` — запрет: так аналитика не
+ * расползается по коду. Рантайм-гарантию «без согласия — 0 cross-origin»
+ * проверяет e2e (`e2e/privacy.spec.ts`), поэтому `dist/` построчно не сканим.
+ */
+function checkAnalytics() {
+  const isSource = (file) => /\.(ts|tsx|css|html)$/.test(file) && !/\.test\./.test(file);
+  for (const file of [INDEX, ...listFiles(SRC_DIR, isSource)]) {
+    if (isAllowedAnalyticsPath(file)) continue;
     const text = readFileSync(file, 'utf8');
     for (const pattern of ANALYTICS) {
       if (pattern.test(text)) {
-        fail(`${label}: ${file} содержит "${pattern.source}" (TFD-1.9)`);
+        fail(
+          `исходники: ${file} содержит "${pattern.source}" вне ${ALLOWED_ANALYTICS_DIR} (ADR-007 — аналитика только в consent-модуле)`,
+        );
       }
     }
-  }
-}
-
-function checkAnalytics() {
-  const isSource = (file) => /\.(ts|tsx|css|html)$/.test(file) && !/\.test\./.test(file);
-  scanAnalytics([INDEX, ...listFiles(SRC_DIR, isSource)], 'исходники');
-  if (existsSync(DIST_DIR)) {
-    const isBuilt = (file) => /\.(html|js|css)$/.test(file);
-    scanAnalytics(listFiles(DIST_DIR, isBuilt), 'сборка');
   }
 }
 
@@ -124,4 +136,6 @@ if (problems.length > 0) {
   process.exit(1);
 }
 
-console.log('\n✓ Приватность: нет analytics, referrer no-referrer, CSP в сборке');
+console.log(
+  '\n✓ Приватность: аналитика только в consent-модуле, referrer no-referrer, CSP в сборке',
+);

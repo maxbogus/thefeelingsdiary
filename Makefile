@@ -61,7 +61,8 @@ test: ## Vitest (один прогон)
 test-coverage: ## Vitest с покрытием
 	$(YARN) test:coverage
 
-e2e: node-check build ## Playwright e2e: CRUD/поиск/миграция/0 cross-origin/офлайн (TFD-1.13)
+e2e: node-check ## Playwright e2e: CRUD/поиск/миграция/0 cross-origin/офлайн/согласие (TFD-1.13, ADR-007)
+	VITE_YM_COUNTER_ID=99999999 $(YARN) build
 	$(YARN) e2e
 
 check: lint type-check test build assets-check bundle-check styles-check golden-check privacy-check pwa-check metrics-check ## Полная локальная проверка (собирает dist)

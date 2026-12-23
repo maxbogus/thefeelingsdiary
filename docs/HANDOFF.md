@@ -521,3 +521,24 @@ TaskHub; API-пример — `~/Repositories/lawcopilot`.
   вкладке перед проверками), убрана проверка «действия в шапке». Прогон:
   `make check` Node 24.22.0 зелёный, `yarn playwright test` — 8/8.
 
+
+## Итерация: аналитика по согласию и Google Search Console (2026-12-23, ADR-007)
+
+- Принцип «аналитики нет» пересмотрен: Яндекс.Метрика подключается только по
+  явному согласию (опт-ин), Webvisor не подключается никогда, `referrer` —
+  `no-referrer`. Google Search Console — только `meta google-site-verification`
+  (без трекинга и без согласия).
+- `features/analytics/consent.ts`: `meta.analyticsConsent` (`granted|denied`,
+  `undefined` = не спрашивали), `applyAnalyticsConsent`, `revokeMetrika`
+  (удаляет `<script data-tfd-metrika>`, куки `_ym_*`, ключи `_ym*`/`ym:*`).
+  `metrika.ts`: ленивый лоадер `mc.yandex.ru/metrika/tag.js` (`webvisor:false`).
+  `ConsentBanner`/`AnalyticsPanel`: баннер на «Дневнике» и блок в «Настройках».
+- `vite.config.ts`: CSP `tfd-csp-meta` домены Метрики добавляет только при
+  `VITE_YM_COUNTER_ID`; `tfd-gsc-meta` инжектит `google-site-verification` из
+  `VITE_GSC_VERIFICATION`; добавлен `.env.example` с обеими переменными.
+- Гейты: `check-privacy.mjs` разрешает строки аналитики только в
+  `src/features/analytics/`; `e2e/consent.spec.ts` (отказ → 0 запросов,
+  согласие → тег Метрики); `e2e/privacy.spec.ts` остаётся (дефолт без
+  согласия). `make e2e` собирает с тестовым `VITE_YM_COUNTER_ID=99999999`.
+- Доки: `docs/ADR-007-analytics-consent.md`, SPEC §1/§5.4/§6/§7/§8,
+  PRIVACY-AUDIT, GOLDEN-RULES §6, README, `.clinerules/00-project.md`.

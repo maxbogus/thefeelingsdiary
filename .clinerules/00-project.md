@@ -20,6 +20,7 @@ src/
     search/       # поле поиска (SearchBox); нормализация/подсветка — entities/entry/search.ts
     insights/     # ML-панель, тренды (фаза 2)
     backup/       # экспорт/импорт JSON, Markdown, печать PDF (TFD-1.8)
+    analytics/    # согласие на статистику (ADR-007), ленивый лоадер Яндекс.Метрики
   storage/        # IndexedDB (idb), schemaVersion (v2: стор tags), квоты, репозитории, миграция тегов
   ml/             # worker.ts, client.ts, packs.ts (фаза 2)
   ui/             # примитивы, токены (пока в app/styles/global.css)
@@ -30,7 +31,8 @@ scripts/          # check-assets.mjs (WASM), check-bundle.mjs (150 КиБ), chec
 Ключевые файлы: `docs/SPEC.md` (требования), `docs/ADR-004-origin-and-legacy-data.md`
 (origin, миграция, валидация), `docs/ADR-005-list-rendering.md` (лента: окно,
 контейнмент, порог для виртуализации), `docs/MIGRATION.md` (runbook выкатки и
-откатa), `docs/ADR-008-tags.md` (теги: словарь `tags`, единое поле,
+откатa), `docs/ADR-007-analytics-consent.md` (аналитика по согласию и Google
+Search Console), `docs/ADR-008-tags.md` (теги: словарь `tags`, единое поле,
 ghost-чипсы, мерж).
 Дизайн-токены — `src/app/styles/global.css` (шкала и цвета исходного сайта,
 TFD-1.17), стили экранов — `src/app/styles/app.css`.
@@ -56,8 +58,12 @@ make secrets-scan   # gitleaks по индексированным измене�
 
 1. **Node 24, не 25.** На Node 25 Vitest + jsdom оставляют `localStorage` без
    прототипа — падают все тесты хранилища.
-2. **Никаких сторонних запросов.** Шрифты локальные (`@fontsource`), аналитики
-   нет, веса моделей — со своего origin. Тест «0 cross-origin» блокирующий.
+2. **Сторонних запросов нет по умолчанию.** Шрифты локальные (`@fontsource`),
+   веса моделей — со своего origin. Аналитика (Яндекс.Метрика) — только по
+   согласию (`meta.analyticsConsent`, ленивый consent-модуль
+   `features/analytics/`, Webvisor нет), CSP-домены Метрики — только при
+   заданном `VITE_YM_COUNTER_ID` (ADR-007). Тест «0 cross-origin» блокирующий
+   и проверяет дефолт (без согласия).
 3. **`localStorage` — только чтение при миграции.** Удаление источника до
    подтверждения запрещено, откат обязателен.
 4. **Веса моделей не в git** (`models/`, `*.onnx` в `.gitignore`).

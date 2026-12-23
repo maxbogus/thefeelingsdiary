@@ -24,6 +24,7 @@ export const META_KEYS = {
   settings: 'settings',
   mlState: 'mlState',
   mlConsent: 'mlConsent',
+  analyticsConsent: 'analyticsConsent',
   theme: 'theme',
   legacyBackup: 'legacyBackup',
   lastMigration: 'lastMigration',

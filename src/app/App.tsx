@@ -18,6 +18,14 @@ import { InsightsPanel } from '@/features/insights/InsightsPanel';
 import { MlPanel } from '@/features/insights/MlPanel';
 import { MlSettingsPanel } from '@/features/insights/MlSettingsPanel';
 import { TagsManagerPanel } from '@/features/tags/TagsManagerPanel';
+import {
+  applyAnalyticsConsent,
+  loadAnalyticsConsent,
+  saveAnalyticsConsent,
+  type AnalyticsConsent,
+} from '@/features/analytics/consent';
+import { AnalyticsPanel } from '@/features/analytics/AnalyticsPanel';
+import { ConsentBanner } from '@/features/analytics/ConsentBanner';
 import { loadConsent, saveConsent, type MlConsent } from '@/ml/consent';
 import { PACK_SIZE_LABEL, ORT_RUNTIME_LABEL } from '@/ml/packs';
 import { UpdatePrompt } from '@/features/pwa/UpdatePrompt';
@@ -68,6 +76,13 @@ type Stage = 'booting' | 'migration' | 'diary' | 'error';
 /** Сколько живёт тост «Запись удалена — Отменить» (TFD-1.22). */
 const UNDO_TIMEOUT = 10_000;
 
+/**
+ * Счётчик Яндекс.Метрики из env (ADR-007). Пусто — аналитика выключена
+ * целиком: баннер не показывается, сторонних запросов нет.
+ */
+const YM_COUNTER_ID = (import.meta.env.VITE_YM_COUNTER_ID ?? '').trim();
+const ANALYTICS_CONFIGURED = YM_COUNTER_ID !== '';
+
 export function App(): ReactElement {
   const entries = useDiary((state) => state.entries);
   const selectedId = useDiary((state) => state.selectedId);
@@ -108,6 +123,9 @@ export function App(): ReactElement {
   const [mlState, setMlState] = useState<MlState | null>(null);
   // Согласие на локальный ML-анализ (TFD-2.3); null — ещё не спрашивали.
   const [consent, setConsent] = useState<MlConsent | null>(null);
+  // Согласие на статистику посещений (ADR-007): undefined — ещё не спрашивали.
+  const [analyticsConsent, setAnalyticsConsent] = useState<AnalyticsConsent | undefined>(undefined);
+  const [analyticsConsentLoaded, setAnalyticsConsentLoaded] = useState(false);
   // Настройки ML (TFD-3.4): порог θ и режим «не предлагать».
   const [settings, setSettings] = useState<MlSettings>(DEFAULT_SETTINGS);
   // Тема оформления: светлая палитра по умолчанию, тёмная — опт-ин.
@@ -193,6 +211,16 @@ export function App(): ReactElement {
             if (!isCancelled()) setConsent(stored ?? null);
           })
           .catch(() => undefined);
+        // Согласие на статистику (ADR-007): читаем один раз, не блокируя старт.
+        void loadAnalyticsConsent(db)
+          .then((stored) => {
+            if (isCancelled()) return;
+            setAnalyticsConsent(stored);
+            setAnalyticsConsentLoaded(true);
+          })
+          .catch(() => {
+            if (!isCancelled()) setAnalyticsConsentLoaded(true);
+          });
         // Настройки ML (TFD-3.4): θ и «не предлагать», не блокируя старт.
         void loadSettings(db)
           .then((stored) => {
@@ -244,6 +272,13 @@ export function App(): ReactElement {
       cancellationRef.current = true;
     };
   }, [init]);
+
+  // Применяем согласие на статистику (ADR-007): granted → лениво грузим Метрику,
+  // иначе — чистим оставшиеся следы. На монтировании consent ещё undefined,
+  // поэтому первый прогон просто убирает возможные куки прошлой сессии.
+  useEffect(() => {
+    void applyAnalyticsConsent(analyticsConsent, YM_COUNTER_ID);
+  }, [analyticsConsent]);
 
   // Счётчик места — не стартовый снимок: обновляем после любого изменения
   // записей и при возврате к вкладке, чтобы размер в «Сохранить копию» не отставал.
@@ -374,6 +409,13 @@ export function App(): ReactElement {
     if (db !== null) void saveConsent(db, value);
   };
 
+  /** Сохраняет согласие на статистику; эффект выше применит/снимет Метрику. */
+  const persistAnalyticsConsent = (value: AnalyticsConsent): void => {
+    setAnalyticsConsent(value);
+    const db = dbRef.current;
+    if (db !== null) void saveAnalyticsConsent(db, value).catch(() => undefined);
+  };
+
   /** Запоминаем позицию ленты до открытия записи: возврат не должен прыгать. */
   const handleSelect = (id: string): void => {
     if (selectedId === null && scrollRoot !== null) savedScroll.current = scrollRoot.scrollTop;
@@ -451,6 +493,25 @@ export function App(): ReactElement {
             <p className="banner banner--error" role="alert">
               {error}
             </p>
+          ) : null}
+
+          {/* Согласие на статистику (ADR-007): спрашиваем один раз и только если
+              счётчик Метрики сконфигурирован на сборке. Баннер — только на списке
+              «Дневника»: в редакторе он съедает высоту фиксированного горизонта
+              и перекрывает `.prose` (аналитика без согласия и так не грузится). */}
+          {ANALYTICS_CONFIGURED &&
+          analyticsConsentLoaded &&
+          analyticsConsent === undefined &&
+          view === 'diary' &&
+          screen === 'list' ? (
+            <ConsentBanner
+              onAccept={() => {
+                persistAnalyticsConsent('granted');
+              }}
+              onDecline={() => {
+                persistAnalyticsConsent('denied');
+              }}
+            />
           ) : null}
 
           <nav className="tabs" role="tablist" aria-label="Разделы">
@@ -568,6 +629,17 @@ export function App(): ReactElement {
                   </button>
                 </div>
               </section>
+              {ANALYTICS_CONFIGURED ? (
+                <AnalyticsPanel
+                  consent={analyticsConsent}
+                  onEnable={() => {
+                    persistAnalyticsConsent('granted');
+                  }}
+                  onDisable={() => {
+                    persistAnalyticsConsent('denied');
+                  }}
+                />
+              ) : null}
               <MlPanel
                 consent={consent}
                 sizeLabel={PACK_SIZE_LABEL}

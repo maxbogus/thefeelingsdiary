@@ -2,29 +2,43 @@ import { copyFileSync, createReadStream, existsSync, mkdirSync, statSync } from 
 import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath, URL } from 'node:url';
 import react from '@vitejs/plugin-react';
-import type { Plugin } from 'vite';
+import { loadEnv, type Plugin } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
 import { defineConfig } from 'vitest/config';
 
 /**
- * CSP (TFD-1.9) — только в сборке.
+ * CSP (TFD-1.9, ADR-007) — только в сборке.
  *
  * В dev Vite вставляет inline-преамбулу React Refresh и держит HMR через
  * `ws://`, поэтому строгие `script-src 'self'`/`connect-src 'self'` сломали бы
  * dev-сервер. В прод-бандле все скрипты и стили — внешние файлы со своего
  * origin, и политика их не режет (SPEC §6: 0 сторонних запросов).
+ *
+ * Домены Яндекс.Метрики добавляются только когда на сборке задан
+ * `VITE_YM_COUNTER_ID` (ADR-007): без счётчика CSP остаётся строго `'self'`,
+ * а сам тег всё равно грузится лишь после согласия пользователя.
  */
-const CSP_POLICY = [
-  "default-src 'self'",
-  "script-src 'self' 'wasm-unsafe-eval'",
-  "connect-src 'self'",
-  "img-src 'self' data:",
-  "style-src 'self' 'unsafe-inline'",
-  "base-uri 'self'",
-  "form-action 'self'",
-].join('; ');
+const ANALYTICS_SCRIPT_HOSTS = ['https://mc.yandex.ru', 'https://yastatic.net'];
+const ANALYTICS_CONNECT_HOSTS = ['https://mc.yandex.ru'];
+const ANALYTICS_IMG_HOSTS = ['https://mc.yandex.ru'];
 
-function cspMeta(): Plugin {
+function buildCsp(analytics: boolean): string {
+  const scriptSrc = ["'self'", "'wasm-unsafe-eval'", ...(analytics ? ANALYTICS_SCRIPT_HOSTS : [])];
+  const connectSrc = ["'self'", ...(analytics ? ANALYTICS_CONNECT_HOSTS : [])];
+  const imgSrc = ["'self'", 'data:', ...(analytics ? ANALYTICS_IMG_HOSTS : [])];
+  return [
+    "default-src 'self'",
+    `script-src ${scriptSrc.join(' ')}`,
+    `connect-src ${connectSrc.join(' ')}`,
+    `img-src ${imgSrc.join(' ')}`,
+    "style-src 'self' 'unsafe-inline'",
+    "base-uri 'self'",
+    "form-action 'self'",
+  ].join('; ');
+}
+
+function cspMeta(analytics: boolean): Plugin {
+  const policy = buildCsp(analytics);
   return {
     name: 'tfd-csp-meta',
     apply: 'build',
@@ -34,8 +48,32 @@ function cspMeta(): Plugin {
         tags: [
           {
             tag: 'meta',
-            attrs: { 'http-equiv': 'Content-Security-Policy', content: CSP_POLICY },
+            attrs: { 'http-equiv': 'Content-Security-Policy', content: policy },
             injectTo: 'head-prepend',
+          },
+        ],
+      };
+    },
+  };
+}
+
+/**
+ * Верификация Google Search Console (ADR-007): статический meta-тег, не
+ * трекает посетителей и не требует согласия. Инжектим только если задан
+ * `VITE_GSC_VERIFICATION`; значения нет — тег не появляется.
+ */
+function searchConsoleMeta(verification: string): Plugin {
+  return {
+    name: 'tfd-gsc-meta',
+    transformIndexHtml(html) {
+      if (verification === '') return html;
+      return {
+        html,
+        tags: [
+          {
+            tag: 'meta',
+            attrs: { name: 'google-site-verification', content: verification },
+            injectTo: 'head',
           },
         ],
       };
@@ -120,89 +158,102 @@ function vendorOrtRuntime(): Plugin {
 
 const BASE_PATH = process.env.VITE_BASE_PATH ?? '/';
 
-export default defineConfig({
-  base: BASE_PATH,
-  plugins: [
-    react(),
-    cspMeta(),
-    vendorOrtRuntime(),
-    serveModels(),
-    VitePWA({
-      registerType: 'prompt',
-      injectRegister: false,
-      includeAssets: ['favicon.svg'],
-      manifest: {
-        name: 'The Feelings Diary',
-        short_name: 'Feelings',
-        description: 'Анонимный дневник чувств: записи и анализ остаются в браузере',
-        lang: 'ru',
-        theme_color: '#000000',
-        background_color: '#ffffff',
-        display: 'standalone',
-        start_url: '.',
-        scope: '.',
-        icons: [
-          { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
-          {
-            src: 'pwa-maskable-512.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'maskable',
-          },
-        ],
-      },
-      workbox: {
-        globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
-        navigateFallback: 'index.html',
-        runtimeCaching: [
-          {
-            urlPattern: /\/models\/.*/,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'tfd-models',
-              expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+export default defineConfig(({ mode }) => {
+  // Публичные переменные сборки (ADR-007). Пустой счётчик Метрики — аналитика
+  // выключена целиком: без доменов в CSP и без баннера согласия.
+  const env = loadEnv(mode, process.cwd(), '');
+  const ymCounterId = (env.VITE_YM_COUNTER_ID ?? process.env.VITE_YM_COUNTER_ID ?? '').trim();
+  const gscVerification = (
+    env.VITE_GSC_VERIFICATION ??
+    process.env.VITE_GSC_VERIFICATION ??
+    ''
+  ).trim();
+
+  return {
+    base: BASE_PATH,
+    plugins: [
+      react(),
+      cspMeta(ymCounterId !== ''),
+      searchConsoleMeta(gscVerification),
+      vendorOrtRuntime(),
+      serveModels(),
+      VitePWA({
+        registerType: 'prompt',
+        injectRegister: false,
+        includeAssets: ['favicon.svg'],
+        manifest: {
+          name: 'The Feelings Diary',
+          short_name: 'Feelings',
+          description: 'Анонимный дневник чувств: записи и анализ остаются в браузере',
+          lang: 'ru',
+          theme_color: '#000000',
+          background_color: '#ffffff',
+          display: 'standalone',
+          start_url: '.',
+          scope: '.',
+          icons: [
+            { src: 'pwa-192.png', sizes: '192x192', type: 'image/png' },
+            { src: 'pwa-512.png', sizes: '512x512', type: 'image/png' },
+            {
+              src: 'pwa-maskable-512.png',
+              sizes: '512x512',
+              type: 'image/png',
+              purpose: 'maskable',
             },
-          },
-          {
-            // ORT-рантайм в dist/assets с контент-хэшем в имени: кэшируем как
-            // веса, чтобы анализ работал офлайн; при смене версии — новый URL.
-            urlPattern: /\/assets\/.*\.wasm$/,
-            handler: 'CacheFirst',
-            options: {
-              cacheName: 'tfd-ort-runtime',
-              expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 },
+          ],
+        },
+        workbox: {
+          globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
+          navigateFallback: 'index.html',
+          runtimeCaching: [
+            {
+              urlPattern: /\/models\/.*/,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'tfd-models',
+                expiration: { maxEntries: 30, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              },
             },
-          },
-        ],
+            {
+              // ORT-рантайм в dist/assets с контент-хэшем в имени: кэшируем как
+              // веса, чтобы анализ работал офлайн; при смене версии — новый URL.
+              urlPattern: /\/assets\/.*\.wasm$/,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'tfd-ort-runtime',
+                expiration: { maxEntries: 8, maxAgeSeconds: 60 * 60 * 24 * 365 },
+              },
+            },
+          ],
+        },
+      }),
+    ],
+    resolve: {
+      alias: {
+        '@': fileURLToPath(new URL('./src', import.meta.url)),
       },
-    }),
-  ],
-  resolve: {
-    alias: {
-      '@': fileURLToPath(new URL('./src', import.meta.url)),
     },
-  },
-  server: {
-    port: 5173,
-    strictPort: true,
-    // Threaded ONNX-wasm требует SharedArrayBuffer → cross-origin isolation.
-    // В проде эти заголовки ставит nginx (ADR-003); в dev — здесь, иначе модель
-    // в dev молча спускается на T0. Только same-origin ресурсы, CORP не нужен.
-    headers: {
-      'Cross-Origin-Opener-Policy': 'same-origin',
-      'Cross-Origin-Embedder-Policy': 'require-corp',
+    server: {
+      port: 5173,
+      strictPort: true,
+      // Threaded ONNX-wasm требует SharedArrayBuffer → cross-origin isolation.
+      // В проде эти заголовки ставит nginx (ADR-003); в dev — здесь, иначе модель
+      // в dev молча спускается на T0. Только same-origin ресурсы, CORP не нужен.
+      headers: {
+        'Cross-Origin-Opener-Policy': 'same-origin',
+        'Cross-Origin-Embedder-Policy': 'require-corp',
+      },
     },
-  },
-  build: {
-    target: 'es2022',
-    sourcemap: true,
-  },
-  test: {
-    environment: 'jsdom',
-    setupFiles: ['./src/test/setup.ts'],
-    restoreMocks: true,
-    css: false,
-    include: ['src/**/*.test.{ts,tsx}'],
-  },
+    build: {
+      target: 'es2022',
+      sourcemap: true,
+    },
+    test: {
+      environment: 'jsdom',
+      setupFiles: ['./src/test/setup.ts'],
+      restoreMocks: true,
+      css: false,
+      include: ['src/**/*.test.{ts,tsx}'],
+    },
+  };
 });

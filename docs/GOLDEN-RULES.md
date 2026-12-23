@@ -46,7 +46,8 @@
 - Инференс — **по сохранению версии записи**, не на keystroke.
 - Кэш анализа — по `sha256(text) + model + revision + dtype`.
 - Веса — только со своего origin (`/models/...`), `allowRemoteModels = false`,
-  **0 cross-origin**.
+  **0 cross-origin**. Аналитика (Яндекс.Метрика) — только по согласию, ленивый
+  consent-модуль, Webvisor нет (ADR-007); без согласия — **0 cross-origin**.
 
 ## 7. Golden-гейты качества
 

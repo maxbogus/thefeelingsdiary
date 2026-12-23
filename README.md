@@ -1,13 +1,13 @@
 # The Feelings Diary
 
-Anonymous mood diary with browser-based ML analysis. Entries live only in the user's browser. No servers, no accounts, no third-party scripts.
+Anonymous mood diary with browser-based ML analysis. Entries live only in the user's browser. No servers, no accounts; third-party scripts (Yandex Metrika) load only after explicit consent.
 
 **Status**: Phase 1 (MVP).  
 Ready: editor, timeline with filters and infinite scroll, search, migration from `localStorage`, backups (JSON/Markdown/PDF), PWA offline, CSP, rule-based mood hint (T0).
 
 ## Principles
 
-1. **Local-first by default**. Data stays in IndexedDB. Analytics and trackers are removed.
+1. **Local-first by default**. Data stays in IndexedDB. Analytics and trackers are off by default; Yandex Metrika loads only after explicit consent (Google Search Console uses a verification meta tag, no visitor tracking). See `docs/ADR-007-analytics-consent.md`.
 2. **Analysis is a hint, not a verdict**. ML suggests mood and topics. The user has the final say. Hints are labeled by source (rules/model) and can be disabled.
 3. **Honest degradation**. Weak devices do not download 118 MB models. Lexicon arithmetic (T0, 0 KB) runs first. Models load only with explicit consent and if benchmarked speed exceeds the threshold.
 4. **No promises without numbers**. Thresholds (60 chars, p95 inference, bundle size) are fixed in `docs/METRICS.md`, not postulated.
@@ -64,6 +64,7 @@ Production: Static site on GitHub Pages with custom domain `https://thefeelingsd
 | `docs/ADR-003-wasm-boundaries.md`        | Asset budget, CSP, WASM boundaries                                           |
 | `docs/ADR-004-origin-and-legacy-data.md` | Migration rules, validation, origin constraints                              |
 | `docs/ADR-005-list-rendering.md`         | Timeline rendering: PAGE_SIZE, content-visibility, virtualization thresholds |
+| `docs/ADR-007-analytics-consent.md`      | Consent-gated analytics (Yandex Metrika), Google Search Console verification |
 | `docs/METRICS.md`                        | Corpus length statistics, performance threshold validation                   |
 | `docs/MIGRATION.md`                      | Runbook: migration, verification, rollback, deployment                       |
 | `docs/HANDOFF.md`                        | Current work status and next steps                                           |

@@ -8,12 +8,13 @@
 
 | Проверка | Команда | Результат |
 |---|---|---|
-| 0 analytics (`metrika`/`webvisor`/`mc.yandex`) в `src/`, `index.html`, `dist/` | `make privacy-check` | ✅ |
+| Аналитика (`metrika`/`mc.yandex`) только в `src/features/analytics/`, Webvisor нет | `make privacy-check` | ✅ |
 | `<meta name="referrer" content="no-referrer">` | `make privacy-check` | ✅ |
 | CSP-meta в `dist/index.html` с обязательными директивами | `make privacy-check` | ✅ |
 | Локальные шрифты, 0 cross-origin, `.woff2` в сборке | `make styles-check` | ✅ 14 файлов, 188.0 КиБ |
 | PWA: манифест/SW/`link rel=manifest`, без inline `<script>` | `make pwa-check` | ✅ |
-| 0 cross-origin запросов в рантайме + офлайн-старт | `yarn playwright test e2e/privacy.spec.ts` | ✅ 2 passed (4.4 s) |
+| 0 cross-origin в рантайме без согласия + офлайн-старт | `yarn playwright test e2e/privacy.spec.ts` | ✅ 2 passed |
+| Согласие на статистику: отказ → 0 запросов, согласие → тег Метрики | `yarn playwright test e2e/consent.spec.ts` | ✅ 2 passed |
 | Веса/wasm только со своего origin | `models.manifest.json` (`origin.weights=/models`, `allowRemoteModels=false`), ADR-003 | ✅ |
 
 ## CSP в собранном `dist/index.html`
@@ -35,9 +36,10 @@ form-action 'self'
 
 ## Что проверили и почему этого достаточно
 
-- **Аналитики нет**: `check-privacy.mjs` рекурсивно сканирует `src/`, `index.html`
-  и `dist/` на `metrika`/`webvisor`/`mc.yandex` (тестовые файлы исключены — они не
-  попадают в бандл). Найденное → гейт падает.
+- **Аналитика только по согласию (ADR-007)**: `check-privacy.mjs` разрешает
+  строки `metrika`/`mc.yandex` только в `src/features/analytics/` (consent-модуль
+  с ленивым лоадером), в остальных файлах — запрет. Webvisor не подключается;
+  без согласия `e2e/privacy.spec.ts` подтверждает 0 сторонних запросов.
 - **Referrer не утекает**: `index.html` содержит `no-referrer`; проверяется тем же
   скриптом.
 - **CSP в сборке**: плагин `tfd-csp-meta` (`vite.config.ts`, `apply: 'build'`)
@@ -62,6 +64,7 @@ make privacy-check    # analytics / referrer / CSP
 make styles-check     # локальные шрифты, 0 cross-origin
 make pwa-check        # манифест / service worker / link rel=manifest
 yarn playwright test e2e/privacy.spec.ts   # 0 cross-origin + офлайн-старт
+yarn playwright test e2e/consent.spec.ts   # согласие: отказ/принятие (сборка с VITE_YM_COUNTER_ID)
 ```
 
 ## Остаточные риски / follow-up (вне TFD-3.6)
@@ -78,4 +81,6 @@ yarn playwright test e2e/privacy.spec.ts   # 0 cross-origin + офлайн-ст�
 Приватностный контракт SPEC §6 выполняется, гейт автоматизирован
 (`make privacy-check` входит в `make check` и `make ci-critical`). Отдельного
 кодового объёма у TFD-3.6 нет: техническая часть сделана в `TFD-1.9`, эта задача
-закрывается данным отчётом.
+закрывается данным отчётом. С 2026-12-23 добавлена аналитика по согласию
+(ADR-007): Яндекс.Метрика — только по `granted`, Webvisor нет, Google Search
+Console — meta-верификация без трекинга.
