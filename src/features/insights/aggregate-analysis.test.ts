@@ -18,29 +18,27 @@ function makeEntry(overrides: Partial<Entry> = {}): Entry {
 describe('moodByTag', () => {
   it('агрегирует по тегу и сортирует по частоте, затем по алфавиту', () => {
     const entries = [
-      makeEntry({ id: 'e1', mood: 'good', people: ['Аня'] }),
-      makeEntry({ id: 'e2', mood: 'terrible', people: ['Аня', 'Борис'] }),
-      makeEntry({ id: 'e3', mood: 'terrible', people: ['Борис'] }),
+      makeEntry({ id: 'e1', mood: 'good', tags: ['аня'] }),
+      makeEntry({ id: 'e2', mood: 'terrible', tags: ['аня', 'борис'] }),
+      makeEntry({ id: 'e3', mood: 'terrible', tags: ['борис'] }),
     ];
 
-    const result = moodByTag(entries, (entry) => entry.people);
-    expect(result.map((item) => item.tag)).toEqual(['Аня', 'Борис']);
-    // Аня: good 1, terrible 1 → ничья → good (приоритет позитивного).
-    expect(result[0]).toMatchObject({ tag: 'Аня', mood: 'good', total: 2 });
-    expect(result[1]).toMatchObject({ tag: 'Борис', mood: 'terrible', total: 2 });
+    const result = moodByTag(entries, (entry) => entry.tags);
+    expect(result.map((item) => item.tag)).toEqual(['аня', 'борис']);
+    // аня: good 1, terrible 1 → ничья → good (приоритет позитивного).
+    expect(result[0]).toMatchObject({ tag: 'аня', mood: 'good', total: 2 });
+    expect(result[1]).toMatchObject({ tag: 'борис', mood: 'terrible', total: 2 });
   });
 
   it('не считает один и тот же тег внутри записи дважды', () => {
-    const entries = [makeEntry({ people: ['Аня', 'Аня'] })];
-    expect(moodByTag(entries, (entry) => entry.people)).toHaveLength(1);
-    expect(moodByTag(entries, (entry) => entry.people)[0]?.total).toBe(1);
+    const entries = [makeEntry({ tags: ['аня', 'аня'] })];
+    expect(moodByTag(entries, (entry) => entry.tags)).toHaveLength(1);
+    expect(moodByTag(entries, (entry) => entry.tags)[0]?.total).toBe(1);
   });
 
   it('пропускает записи без тегов', () => {
-    const entries = [makeEntry({ id: 'a' }), makeEntry({ id: 'b', situations: ['дорога'] })];
-    expect(moodByTag(entries, (entry) => entry.situations).map((item) => item.tag)).toEqual([
-      'дорога',
-    ]);
+    const entries = [makeEntry({ id: 'a' }), makeEntry({ id: 'b', tags: ['дорога'] })];
+    expect(moodByTag(entries, (entry) => entry.tags).map((item) => item.tag)).toEqual(['дорога']);
   });
 });
 

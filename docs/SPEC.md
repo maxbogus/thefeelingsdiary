@@ -37,6 +37,8 @@ interface Entry {
   mood: Mood | null;       // null = пользователь ещё не выбрал
   doc: TipTapJSON;         // документ редактора
   text: string;            // производный plaintext: поиск, статистика, ML
+  links?: string[];        // URL-якоря записи (не теги)
+  tags?: string[];         // ключи тегов (normalizeTag); словарь — tags, ADR-008
   legacyId?: number;       // id из localStorage["entries"] (число, может повторяться)
   legacyCreated?: string;  // created как есть: (new Date).toString() из старого дневника
   analysis?: Analysis;     // кэш ML по версии текста
@@ -53,9 +55,10 @@ interface Analysis {
 }
 ```
 
-Хранилище: IndexedDB `tfd` v1 — `entries` (keyPath `id`, индексы `createdAt`,
+Хранилище: IndexedDB `tfd` v2 — `entries` (keyPath `id`, индексы `createdAt`,
 `mood`), `meta` (`schemaVersion`, `settings`, `mlState`, `legacyBackup`,
-`lastMigration`).
+`lastMigration`), `tags` (keyPath `key` = normalizeTag(display), словарь тегов,
+ADR-008).
 
 ## 4. Миграция (обязательна)
 

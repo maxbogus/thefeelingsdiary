@@ -1,5 +1,7 @@
 import { useMemo, useState, type ReactElement, type ReactNode } from 'react';
 import type { Entry, Mood } from '@/entities/entry/schema';
+import type { Tag } from '@/entities/tag/schema';
+import { ghostAcceptance, tagCoverage, topTags, type GhostStats } from '@/entities/tag/usage';
 import { MOOD_LABELS } from '@/features/mood/moods';
 import {
   dailyMood,
@@ -24,6 +26,10 @@ import {
  */
 export interface InsightsPanelProps {
   readonly entries: readonly Entry[];
+  /** Словарь тегов (ADR-008) для display по ключу. */
+  readonly tags?: readonly Tag[];
+  /** Счётчики ghost-подсказок за сессию (Фаза 6, метрики). */
+  readonly ghostStats?: GhostStats;
 }
 
 /** Русская форма «запись» для числа записей периода. */
@@ -308,12 +314,28 @@ function Section({
   );
 }
 
-export function InsightsPanel({ entries }: InsightsPanelProps): ReactElement {
+export function InsightsPanel({
+  entries,
+  tags = [],
+  ghostStats = { confirmed: 0, rejected: 0 },
+}: InsightsPanelProps): ReactElement {
   const years = useMemo(() => yearlyMood(entries), [entries]);
   const months = useMemo(() => monthlyMood(entries), [entries]);
-  const people = useMemo(() => moodByTag(entries, (entry) => entry.people), [entries]);
-  const situations = useMemo(() => moodByTag(entries, (entry) => entry.situations), [entries]);
-  const goals = useMemo(() => moodByTag(entries, (entry) => entry.goals), [entries]);
+  const tagMoods = useMemo(() => {
+    const byKey = moodByTag(entries, (entry) => entry.tags);
+    const display = new Map(tags.map((tag) => [tag.key, tag.display]));
+    return byKey.map((item) => ({ ...item, tag: display.get(item.tag) ?? item.tag }));
+  }, [entries, tags]);
+  // Топ тегов и метрики (Фаза 6).
+  const tagsTop = useMemo(() => {
+    const display = new Map(tags.map((tag) => [tag.key, tag.display]));
+    return topTags(entries, 5).map((item) => ({
+      ...item,
+      display: display.get(item.key) ?? item.key,
+    }));
+  }, [entries, tags]);
+  const coverage = useMemo(() => tagCoverage(entries), [entries]);
+  const acceptance = ghostAcceptance(ghostStats.confirmed, ghostStats.rejected);
   const [period, setPeriod] = useState<PeriodOption>('year');
   const latestYear = useMemo(() => {
     let year = new Date().getFullYear();
@@ -395,21 +417,41 @@ export function InsightsPanel({ entries }: InsightsPanelProps): ReactElement {
         </ul>
       </Section>
 
-      {people.length > 0 ? (
-        <Section title="По людям">
-          <TagList items={people} />
+      {tagMoods.length > 0 ? (
+        <Section title="По тегам">
+          <TagList items={tagMoods} />
         </Section>
       ) : null}
-      {situations.length > 0 ? (
-        <Section title="По ситуациям">
-          <TagList items={situations} />
+
+      {tagsTop.length > 0 ? (
+        <Section title="Топ тегов">
+          <ul className="insights__list">
+            {tagsTop.map((item) => (
+              <li key={item.key} className="insights__row">
+                <span>{item.display}</span>
+                <span>{entriesLabel(item.useCount)}</span>
+              </li>
+            ))}
+          </ul>
         </Section>
       ) : null}
-      {goals.length > 0 ? (
-        <Section title="По целям">
-          <TagList items={goals} />
-        </Section>
-      ) : null}
+
+      <Section title="Метрики тегов">
+        <ul className="insights__list">
+          <li className="insights__row">
+            <span>Записей с тегом</span>
+            <span>{`${String(coverage.withTags)} из ${String(coverage.total)}`}</span>
+          </li>
+          <li className="insights__row">
+            <span>Подтверждено подсказок</span>
+            <span>
+              {acceptance === null
+                ? '—'
+                : `${String(Math.round(acceptance * 100))}% (${String(ghostStats.confirmed)} из ${String(ghostStats.confirmed + ghostStats.rejected)})`}
+            </span>
+          </li>
+        </ul>
+      </Section>
     </section>
   );
 }

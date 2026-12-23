@@ -87,47 +87,44 @@ describe('createEntriesRepo — CRUD', () => {
     db.close();
   });
 
-  it('сохраняет ссылки, людей, ситуации и цели при создании', async () => {
+  it('сохраняет ссылки и теги при создании', async () => {
     const { db, repo } = await setup();
 
     const entry = await repo.create({
       links: ['https://example.com/post'],
-      people: ['Аня', 'Борис'],
-      situations: ['работа'],
-      goals: ['спорт'],
+      tags: ['аня', 'работа'],
     });
 
     expect(entry.links).toEqual(['https://example.com/post']);
-    expect(entry.people).toEqual(['Аня', 'Борис']);
-    expect(entry.situations).toEqual(['работа']);
-    expect(entry.goals).toEqual(['спорт']);
+    expect(entry.tags).toEqual(['аня', 'работа']);
     expect(await repo.get(entry.id)).toEqual(entry);
     db.close();
   });
 
   it('update заменяет теги и ссылки, включая очистку до пустого массива', async () => {
     const { db, repo } = await setup();
-    const entry = await repo.create({ people: ['Аня'], goals: ['спорт'] });
+    const entry = await repo.create({ tags: ['аня', 'спорт'] });
 
     const updated = await repo.update(entry.id, {
-      people: ['Аня', 'Борис'],
-      goals: [],
+      tags: ['аня', 'бег'],
       links: ['https://a.example/page'],
     });
 
-    expect(updated?.people).toEqual(['Аня', 'Борис']);
-    expect(updated?.goals).toEqual([]);
+    expect(updated?.tags).toEqual(['аня', 'бег']);
     expect(updated?.links).toEqual(['https://a.example/page']);
+
+    const cleared = await repo.update(entry.id, { tags: [] });
+    expect(cleared?.tags).toEqual([]);
     db.close();
   });
 
   it('update без новых полей сохраняет прежние теги', async () => {
     const { db, repo } = await setup();
-    const entry = await repo.create({ situations: ['дорога'] });
+    const entry = await repo.create({ tags: ['дорога'] });
 
     const updated = await repo.update(entry.id, { title: 'новое' });
 
-    expect(updated?.situations).toEqual(['дорога']);
+    expect(updated?.tags).toEqual(['дорога']);
     db.close();
   });
 

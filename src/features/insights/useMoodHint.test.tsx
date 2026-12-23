@@ -5,8 +5,12 @@ import { IDLE_DELAY_MS, useMoodHint } from '@/features/insights/useMoodHint';
 import { PACKS } from '@/ml/packs';
 
 // Движок-воркер и хэш не поднимаем в тестах: важно, КОГДА зовётся движок.
-const { engine } = vi.hoisted(() => ({ engine: vi.fn() }));
-vi.mock('@/ml/engine', () => ({ createModelEngine: () => engine }));
+const { engine, createModelEngine } = vi.hoisted(() => {
+  const engine = vi.fn();
+  const createModelEngine = vi.fn(() => engine);
+  return { engine, createModelEngine };
+});
+vi.mock('@/ml/engine', () => ({ createModelEngine }));
 vi.mock('@/ml/hash', () => ({
   sha256Hex: (text: string) => Promise.resolve(`hash-${String(text.length)}`),
 }));
@@ -27,6 +31,7 @@ function makeEntry(text: string, overrides: Partial<Entry> = {}): Entry {
 beforeEach(() => {
   vi.useFakeTimers();
   engine.mockReset();
+  createModelEngine.mockClear();
   engine.mockResolvedValue({
     predictions: [
       { label: 'positive', score: 0.9 },
@@ -126,5 +131,57 @@ describe('useMoodHint (TFD-2.4)', () => {
 
     expect(engine).not.toHaveBeenCalled();
     expect(onAnalysis).not.toHaveBeenCalled();
+  });
+
+  it('warmup поднимает движок только с согласием и не на T0 (Фаза 6)', async () => {
+    const { result } = renderHook(() =>
+      useMoodHint({
+        entry: makeEntry('текст'),
+        consent: 'granted',
+        tier: 'T1',
+        onAnalysis: vi.fn(),
+      }),
+    );
+    expect(createModelEngine).not.toHaveBeenCalled();
+
+    await act(async () => {
+      result.current.warmup();
+      await Promise.resolve();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(createModelEngine).toHaveBeenCalledTimes(1);
+  });
+
+  it('warmup без согласия и на T0 не грузит модель (Фаза 6)', async () => {
+    const noConsent = renderHook(() =>
+      useMoodHint({
+        entry: makeEntry('текст'),
+        consent: null,
+        tier: 'T1',
+        onAnalysis: vi.fn(),
+      }),
+    );
+    await act(async () => {
+      noConsent.result.current.warmup();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(createModelEngine).not.toHaveBeenCalled();
+
+    const onT0 = renderHook(() =>
+      useMoodHint({
+        entry: makeEntry('текст'),
+        consent: 'granted',
+        tier: 'T0',
+        onAnalysis: vi.fn(),
+      }),
+    );
+    await act(async () => {
+      onT0.result.current.warmup();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(createModelEngine).not.toHaveBeenCalled();
   });
 });

@@ -1,8 +1,12 @@
 import { create } from 'zustand';
 import { EMPTY_FILTER, type EntryFilter } from '@/entities/entry/filter';
 import type { Analysis, Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
+import type { TagAliases } from '@/entities/tag/aliases';
+import type { Tag } from '@/entities/tag/schema';
+import type { GhostStats } from '@/entities/tag/usage';
 import type { EntriesRepo } from '@/storage/entries-repo';
 import { StorageQuotaError, withQuotaGuard } from '@/storage/quota';
+import type { TagsRepo } from '@/storage/tags-repo';
 
 /**
  * Состояние экрана (ADR-001: Zustand на 4 поля, без Redux).
@@ -17,15 +21,22 @@ export interface EntryPatch {
   mood?: Mood | null;
   doc?: TipTapDoc;
   links?: string[];
-  people?: string[];
-  situations?: string[];
-  goals?: string[];
+  tags?: string[];
   analysis?: Analysis;
 }
 
 export interface DiaryState {
   readonly repo: EntriesRepo | null;
+  readonly tagsRepo: TagsRepo | null;
   readonly entries: readonly Entry[];
+  /** Словарь тегов (ADR-008) для отображения display/kind. */
+  readonly tags: readonly Tag[];
+  /** Ключи тегов, отклонённых пользователем в этой сессии (Фаза 4), не персистятся. */
+  readonly rejectedTags: readonly string[];
+  /** Алиасы слияния тегов (Фаза 5): sourceKey → targetKey. */
+  readonly tagAliases: TagAliases;
+  /** Счётчики ghost-подсказок за сессию (Фаза 6, метрики), не персистятся. */
+  readonly ghostStats: GhostStats;
   readonly loading: boolean;
   readonly error: string | null;
   readonly selectedId: string | null;
@@ -62,8 +73,19 @@ export interface DiaryState {
 
   // Свойства-функции, а не методы: иначе strictTypeChecked ругается на
   // unbound-method при передаче `store.init` в эффект.
-  readonly init: (repo: EntriesRepo) => Promise<void>;
+  readonly init: (repo: EntriesRepo, tagsRepo?: TagsRepo | null) => Promise<void>;
   readonly refresh: () => Promise<void>;
+  readonly refreshTags: () => Promise<void>;
+  /** Возвращает канонический тег; новый добавляет в словарь (оптимистично). */
+  readonly ensureTag: (tag: Tag) => Promise<Tag>;
+  /** Отклонить подсказку-тег до конца сессии (Фаза 4). */
+  readonly rejectTag: (key: string) => void;
+  /** Записать подтверждение ghost-подсказки (метрика Фазы 6). */
+  readonly recordGhostConfirmed: () => void;
+  /** Установить карту алиасов слияния (после загрузки/мержа, Фаза 5). */
+  readonly setTagAliases: (aliases: TagAliases) => void;
+  /** Сохранить группу тега (пустая строка → null); в матчинге не участвует. */
+  readonly setTagGroup: (key: string, group: string | null) => Promise<void>;
   readonly select: (id: string | null) => void;
   readonly openCreate: () => Promise<string | null>;
   readonly closeEditor: () => Promise<void>;
@@ -87,14 +109,25 @@ function describeError(error: unknown): string {
   return 'Неизвестная ошибка хранилища';
 }
 
-/** Пустая запись: ничего не введено (заголовок, текст, настроение). */
+/** Пустая запись: ничего не введено (заголовок, текст, настроение, теги, ссылки). */
 function isEmptyEntry(entry: Entry): boolean {
-  return entry.title === '' && entry.mood === null && entry.text === '';
+  return (
+    entry.title === '' &&
+    entry.mood === null &&
+    entry.text === '' &&
+    (entry.tags?.length ?? 0) === 0 &&
+    (entry.links?.length ?? 0) === 0
+  );
 }
 
 export const useDiary = create<DiaryState>()((set, get) => ({
   repo: null,
+  tagsRepo: null,
   entries: [],
+  tags: [],
+  rejectedTags: [],
+  tagAliases: {},
+  ghostStats: { confirmed: 0, rejected: 0 },
   loading: false,
   error: null,
   selectedId: null,
@@ -104,11 +137,14 @@ export const useDiary = create<DiaryState>()((set, get) => ({
   screen: 'list',
   view: 'diary',
 
-  async init(repo) {
-    set({ repo, loading: true, error: null });
+  async init(repo, tagsRepo = null) {
+    set({ repo, tagsRepo, loading: true, error: null });
     try {
-      const entries = await repo.listAll();
-      set({ entries, loading: false });
+      const [entries, tags] = await Promise.all([
+        repo.listAll(),
+        tagsRepo === null ? Promise.resolve<Tag[]>([]) : tagsRepo.listAll(),
+      ]);
+      set({ entries, tags, loading: false });
     } catch (error) {
       set({ loading: false, error: describeError(error) });
     }
@@ -123,6 +159,70 @@ export const useDiary = create<DiaryState>()((set, get) => ({
       set({ entries });
     } catch (error) {
       set({ error: describeError(error) });
+    }
+  },
+
+  async refreshTags() {
+    const { tagsRepo } = get();
+    if (tagsRepo === null) return;
+
+    try {
+      const tags = await tagsRepo.listAll();
+      set({ tags });
+    } catch (error) {
+      set({ error: describeError(error) });
+    }
+  },
+
+  async ensureTag(tag) {
+    const { tags, tagsRepo } = get();
+    const existing = tags.find((item) => item.key === tag.key);
+    if (existing !== undefined) return existing;
+    // Оптимистично: чип сразу показывает канонический display, запись — следом.
+    set((state) => ({ tags: [...state.tags, tag] }));
+    if (tagsRepo !== null) {
+      try {
+        await tagsRepo.put(tag);
+      } catch (error) {
+        set({ error: describeError(error) });
+      }
+    }
+    return tag;
+  },
+
+  rejectTag(key) {
+    set((state) => {
+      if (state.rejectedTags.includes(key)) return { rejectedTags: state.rejectedTags };
+      return {
+        rejectedTags: [...state.rejectedTags, key],
+        ghostStats: { ...state.ghostStats, rejected: state.ghostStats.rejected + 1 },
+      };
+    });
+  },
+
+  recordGhostConfirmed() {
+    set((state) => ({
+      ghostStats: { ...state.ghostStats, confirmed: state.ghostStats.confirmed + 1 },
+    }));
+  },
+
+  setTagAliases(aliases) {
+    set({ tagAliases: aliases });
+  },
+
+  async setTagGroup(key, group) {
+    const { tags, tagsRepo } = get();
+    const current = tags.find((tag) => tag.key === key);
+    if (current === undefined) return;
+    const trimmed = group === null ? null : group.trim();
+    const next: Tag = { ...current, group: trimmed === null || trimmed === '' ? null : trimmed };
+    set((state) => ({ tags: state.tags.map((tag) => (tag.key === key ? next : tag)) }));
+    if (tagsRepo !== null) {
+      try {
+        await tagsRepo.put(next);
+      } catch (error) {
+        set({ error: describeError(error) });
+      }
     }
   },
 

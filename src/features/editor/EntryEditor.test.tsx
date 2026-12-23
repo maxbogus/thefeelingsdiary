@@ -236,4 +236,52 @@ describe('EntryEditor', () => {
     expect(screen.getByText(/Вы выбрали «Плохо», подсказка — «Хорошо»/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Применить' })).not.toBeInTheDocument();
   });
+
+  it('извлекает ghost-тег из тела, но без клика не добавляет его (Фаза 4)', async () => {
+    const user = userEvent.setup();
+    const onSave = vi.fn();
+    render(
+      <EntryEditor
+        entry={makeEntry({ text: 'встретил #Маша' })}
+        onSave={onSave}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+      />,
+    );
+
+    const addButton = await screen.findByRole(
+      'button',
+      { name: 'Добавить тег Маша' },
+      { timeout: 2000 },
+    );
+    // Без клика запись не меняется — авто-добавления нет.
+    expect(onSave).not.toHaveBeenCalled();
+
+    await user.click(addButton);
+    await waitFor(() => {
+      expect(onSave).toHaveBeenCalledWith({ tags: ['маша'] });
+    }, AUTOSAVE_WAIT);
+  });
+
+  it('отклонение ghost-тега зовёт onRejectTag (Фаза 4)', async () => {
+    const user = userEvent.setup();
+    const onRejectTag = vi.fn();
+    render(
+      <EntryEditor
+        entry={makeEntry({ text: 'встретил #Маша' })}
+        onSave={vi.fn()}
+        onClose={vi.fn()}
+        onDelete={vi.fn()}
+        onRejectTag={onRejectTag}
+      />,
+    );
+
+    const rejectButton = await screen.findByRole(
+      'button',
+      { name: 'Скрыть подсказку Маша' },
+      { timeout: 2000 },
+    );
+    await user.click(rejectButton);
+    expect(onRejectTag).toHaveBeenCalledWith('маша');
+  });
 });

@@ -1,4 +1,5 @@
 import type { Entry } from '@/entities/entry/schema';
+import type { Tag } from '@/entities/tag/schema';
 
 /**
  * Бэкап дневника в JSON (TFD-1.8a, US-6).
@@ -16,18 +17,22 @@ export interface DiaryExport {
   readonly schemaVersion: number;
   readonly exportedAt: string;
   readonly entries: readonly Entry[];
+  /** Словарь тегов (ADR-008): нужен для round-trip display/kind/group. */
+  readonly tags: readonly Tag[];
 }
 
 /** Собирает полный дамп. Чистая функция: время передаётся явно (тесты). */
 export function buildDiaryExport(
   entries: readonly Entry[],
   exportedAt: Date = new Date(),
+  tags: readonly Tag[] = [],
 ): DiaryExport {
   return {
     app: 'thefeelingsdiary',
     schemaVersion: EXPORT_SCHEMA_VERSION,
     exportedAt: exportedAt.toISOString(),
     entries: [...entries],
+    tags: [...tags],
   };
 }
 
@@ -35,8 +40,9 @@ export function buildDiaryExport(
 export function serializeDiaryExport(
   entries: readonly Entry[],
   exportedAt: Date = new Date(),
+  tags: readonly Tag[] = [],
 ): string {
-  return JSON.stringify(buildDiaryExport(entries, exportedAt), null, 2);
+  return JSON.stringify(buildDiaryExport(entries, exportedAt, tags), null, 2);
 }
 
 /** Имя файла: `thefeelingsdiary-YYYY-MM-DD.json`. */
@@ -62,6 +68,6 @@ export function downloadTextFile(name: string, text: string, mime = 'application
 }
 
 /** Скачивает полный дневник как JSON — действие кнопки «Сохранить копию». */
-export function downloadDiaryJson(entries: readonly Entry[]): void {
-  downloadTextFile(exportFileName(), serializeDiaryExport(entries));
+export function downloadDiaryJson(entries: readonly Entry[], tags: readonly Tag[] = []): void {
+  downloadTextFile(exportFileName(), serializeDiaryExport(entries, new Date(), tags));
 }

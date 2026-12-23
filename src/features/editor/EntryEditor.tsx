@@ -3,10 +3,14 @@ import { EditorContent, useEditor, type Editor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useRef, useState, type ReactElement } from 'react';
 import type { Analysis, Entry, Mood, TipTapDoc } from '@/entities/entry/schema';
+import { resolveTagKey, type TagAliases } from '@/entities/tag/aliases';
+import type { GhostTag } from '@/entities/tag/ghost';
+import type { Tag } from '@/entities/tag/schema';
 import { LinksField } from '@/features/editor/LinksField';
-import { TagField } from '@/features/editor/TagField';
+import { TagsField } from '@/features/editor/TagsField';
 import { MoodHint } from '@/features/insights/MoodHint';
 import { useMoodHint } from '@/features/insights/useMoodHint';
+import { useTagCandidates } from '@/features/insights/useTagCandidates';
 import { MoodPicker } from '@/features/mood/MoodPicker';
 import type { MlConsent } from '@/ml/consent';
 import type { MlTier } from '@/ml/probe';
@@ -28,9 +32,7 @@ export interface EntryEditorPatch {
   mood?: Mood | null;
   doc?: TipTapDoc;
   links?: string[];
-  people?: string[];
-  situations?: string[];
-  goals?: string[];
+  tags?: string[];
   analysis?: Analysis;
 }
 
@@ -47,6 +49,18 @@ export interface EntryEditorProps {
   readonly tier?: MlTier;
   /** Настройки ML: порог θ и режим «не предлагать» (TFD-3.4). */
   readonly settings?: MlSettings;
+  /** Словарь тегов (ADR-008) для отображения display по ключу. */
+  readonly tags?: readonly Tag[];
+  /** Убедиться, что тег есть в словаре (при добавлении). */
+  readonly onEnsureTag?: (tag: Tag) => void;
+  /** Ключи тегов, отклонённых в этой сессии (не предлагать снова, Фаза 4). */
+  readonly rejectedTags?: readonly string[];
+  /** Отклонить подсказку-призрака (в сессию). */
+  readonly onRejectTag?: (key: string) => void;
+  /** Алиасы слияния тегов (Фаза 5): старый ключ резолвится в канон. */
+  readonly aliases?: TagAliases;
+  /** Ghost подтверждён кликом (метрика Фазы 6). */
+  readonly onGhostConfirmed?: () => void;
 }
 
 interface ToolbarAction {
@@ -116,21 +130,25 @@ export function EntryEditor({
   consent = null,
   tier = 'T0',
   settings = DEFAULT_SETTINGS,
+  tags = [],
+  onEnsureTag,
+  rejectedTags = [],
+  onRejectTag,
+  aliases = {},
+  onGhostConfirmed,
 }: EntryEditorProps): ReactElement {
   const [title, setTitle] = useState(entry.title);
   const [mood, setMood] = useState<Mood | null>(entry.mood);
-  // Мета записи (diploma-2020:R1,R11-12,R34-35): ссылки, люди, ситуации, цели.
+  // Мета записи: ссылки-якоря и единый список тегов (ADR-008).
   const [links, setLinks] = useState<string[]>(entry.links ?? []);
-  const [people, setPeople] = useState<string[]>(entry.people ?? []);
-  const [situations, setSituations] = useState<string[]>(entry.situations ?? []);
-  const [goals, setGoals] = useState<string[]>(entry.goals ?? []);
+  const [tagKeys, setTagKeys] = useState<string[]>(entry.tags ?? []);
   // `idle` — ничего не показываем: «Сохранено» на старте не сообщает ничего нового
   // локальному дневнику (TFD-1.26). Статус появляется только по делу.
   const [status, setStatus] = useState<'idle' | 'pending' | 'saved'>('idle');
   const [revision, setRevision] = useState(0);
   // Подсказка настроения по сохранённой версии текста (TFD-2.4). Кэш анализа
   // пишется отдельным патчем `{ analysis }` без debounce — это не правка текста.
-  const { hint } = useMoodHint({
+  const { hint, warmup } = useMoodHint({
     entry,
     consent,
     tier,
@@ -139,6 +157,15 @@ export function EntryEditor({
     onAnalysis: (analysis) => {
       onSave({ analysis });
     },
+  });
+  // Кандидаты-призраки тегов из тела (Фаза 3–4): только предлагаем, не добавляем.
+  const ghosts = useTagCandidates({
+    text: entry.text,
+    dictionary: tags,
+    appliedKeys: tagKeys,
+    rejectedKeys: rejectedTags,
+    aliases,
+    enabled: !settings.noSuggest,
   });
   const pending = useRef<EntryEditorPatch>({});
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -203,6 +230,27 @@ export function EntryEditor({
   const newEntry = (): void => {
     flushRef.current();
     onNew?.();
+  };
+
+  /** Подтверждение призрака кликом (Фаза 4): единственный путь добавить тег. */
+  const confirmGhost = (ghost: GhostTag): void => {
+    if (tagKeys.includes(ghost.key)) return;
+    onEnsureTag?.({
+      key: ghost.key,
+      display: ghost.display,
+      group: null,
+      kind: ghost.kind,
+      createdAt: Date.now(),
+    });
+    const next = [...tagKeys, ghost.key];
+    setTagKeys(next);
+    schedule({ tags: next });
+    onGhostConfirmed?.();
+  };
+
+  /** Отклонение призрака (×): не предлагать ключ до конца сессии. */
+  const rejectGhost = (ghost: GhostTag): void => {
+    onRejectTag?.(ghost.key);
   };
 
   const editor = useEditor({
@@ -295,29 +343,19 @@ export function EntryEditor({
             schedule({ links: next });
           }}
         />
-        <TagField
-          label="Люди"
-          value={people}
+        <TagsField
+          value={tagKeys}
+          tags={tags}
           onChange={(next) => {
-            setPeople(next);
-            schedule({ people: next });
+            setTagKeys(next);
+            schedule({ tags: next });
           }}
-        />
-        <TagField
-          label="Ситуации"
-          value={situations}
-          onChange={(next) => {
-            setSituations(next);
-            schedule({ situations: next });
-          }}
-        />
-        <TagField
-          label="Цели"
-          value={goals}
-          onChange={(next) => {
-            setGoals(next);
-            schedule({ goals: next });
-          }}
+          ghosts={ghosts}
+          onConfirmGhost={confirmGhost}
+          onRejectGhost={rejectGhost}
+          resolveKey={(key) => resolveTagKey(key, aliases)}
+          onFirstFocus={warmup}
+          {...(onEnsureTag === undefined ? {} : { onEnsureTag })}
         />
       </div>
 

@@ -1,6 +1,7 @@
 import type { IDBPDatabase } from 'idb';
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useDiary } from '@/app/store';
+import { withUsage } from '@/entities/tag/usage';
 import alphaFunctionLogo from '@/app/assets/alpha-function-logo.svg';
 import githubLogo from '@/app/assets/github-logo.svg';
 import vkLogo from '@/app/assets/vk-logo.svg';
@@ -16,6 +17,7 @@ import type { LegacyReadResult } from '@/features/migration/legacy-source';
 import { InsightsPanel } from '@/features/insights/InsightsPanel';
 import { MlPanel } from '@/features/insights/MlPanel';
 import { MlSettingsPanel } from '@/features/insights/MlSettingsPanel';
+import { TagsManagerPanel } from '@/features/tags/TagsManagerPanel';
 import { loadConsent, saveConsent, type MlConsent } from '@/ml/consent';
 import { PACK_SIZE_LABEL, ORT_RUNTIME_LABEL } from '@/ml/packs';
 import { UpdatePrompt } from '@/features/pwa/UpdatePrompt';
@@ -34,6 +36,9 @@ import {
 } from '@/features/migration/migrate';
 import { openTfdDatabase, type TfdDatabase } from '@/storage/db';
 import { createEntriesRepo, type EntriesRepo } from '@/storage/entries-repo';
+import { createTagsRepo, type TagsRepo } from '@/storage/tags-repo';
+import { loadTagAliases } from '@/storage/tag-aliases';
+import { mergeTags } from '@/storage/merge-tags';
 import {
   describeStorage,
   formatBytes,
@@ -41,7 +46,7 @@ import {
   type QuotaEstimate,
 } from '@/storage/quota';
 import { downloadDiaryJson } from '@/features/backup/export';
-import { importDiary, parseDiaryImport } from '@/features/backup/import';
+import { importDiary, importTags, parseDiaryImport } from '@/features/backup/import';
 import { downloadDiaryMarkdown } from '@/features/backup/markdown';
 import './styles/app.css';
 
@@ -84,6 +89,15 @@ export function App(): ReactElement {
   const restoreLastDeleted = useDiary((state) => state.restoreLastDeleted);
   const dismissDeleted = useDiary((state) => state.dismissDeleted);
   const resetAnalysisCache = useDiary((state) => state.resetAnalysisCache);
+  const tags = useDiary((state) => state.tags);
+  const ensureTag = useDiary((state) => state.ensureTag);
+  const refreshTags = useDiary((state) => state.refreshTags);
+  const rejectedTags = useDiary((state) => state.rejectedTags);
+  const rejectTag = useDiary((state) => state.rejectTag);
+  const tagAliases = useDiary((state) => state.tagAliases);
+  const setTagGroup = useDiary((state) => state.setTagGroup);
+  const ghostStats = useDiary((state) => state.ghostStats);
+  const recordGhostConfirmed = useDiary((state) => state.recordGhostConfirmed);
 
   const [stage, setStage] = useState<Stage>('booting');
   const [legacy, setLegacy] = useState<LegacyReadResult | null>(null);
@@ -100,6 +114,7 @@ export function App(): ReactElement {
   const [theme, setTheme] = useState<Theme>('light');
   const dbRef = useRef<IDBPDatabase<TfdDatabase> | null>(null);
   const repoRef = useRef<EntriesRepo | null>(null);
+  const tagsRepoRef = useRef<TagsRepo | null>(null);
   const cancellationRef = useRef<boolean>(false);
 
   // Настройки ML (TFD-3.4): пишем в meta.settings; смена θ инвалидирует rules-кэш,
@@ -118,6 +133,23 @@ export function App(): ReactElement {
   };
   const handleResetCache = (): void => {
     void resetAnalysisCache();
+  };
+
+  /** Ручной мерж тегов (Фаза 5): перенос записей + алиас + журнал. */
+  const handleMergeTags = async (fromKey: string, toKey: string): Promise<void> => {
+    const db = dbRef.current;
+    const repo = repoRef.current;
+    const tagsRepo = tagsRepoRef.current;
+    if (db === null || repo === null || tagsRepo === null) return;
+    try {
+      await mergeTags(db, repo, tagsRepo, fromKey, toKey);
+      await refresh();
+      await refreshTags();
+      useDiary.getState().setTagAliases(await loadTagAliases(db));
+      setNotice('Теги объединены.');
+    } catch (failure) {
+      setNotice(failure instanceof Error ? failure.message : 'Не удалось объединить теги');
+    }
   };
   // Тема: применяем сразу и пишем в meta.theme, не дожидаясь записи на диск.
   const handleThemeChange = (next: Theme): void => {
@@ -142,8 +174,10 @@ export function App(): ReactElement {
       try {
         const db = await openTfdDatabase();
         const repo = createEntriesRepo(db);
+        const tagsRepo = createTagsRepo(db);
         dbRef.current = db;
         repoRef.current = repo;
+        tagsRepoRef.current = tagsRepo;
         // Проба возможностей устройства (TFD-1.12): один раз, не блокирует
         // старт. Повторный запуск прочитает `meta.mlState` и прогу не повторит.
         void ensureMlState(db)
@@ -173,7 +207,8 @@ export function App(): ReactElement {
             applyTheme(stored);
           })
           .catch(() => undefined);
-        await init(repo);
+        await init(repo, tagsRepo);
+        useDiary.getState().setTagAliases(await loadTagAliases(db));
         if (isCancelled()) return;
 
         const [persistedResult, storage] = await Promise.all([
@@ -256,6 +291,8 @@ export function App(): ReactElement {
   }, [select]);
 
   const existingKeys = useMemo(() => existingLegacyKeys(entries), [entries]);
+  // useCount/lastUsedAt тегов выводятся из записей (ADR-008, Фаза 2).
+  const tagsWithUsage = useMemo(() => withUsage(tags, entries), [tags, entries]);
 
   // Тост живёт ограниченно: удаление уже применено, «Отменить» — окно возможностей,
   // а не второй диалог подтверждения.
@@ -354,7 +391,7 @@ export function App(): ReactElement {
 
   /** Бэкап в Markdown (TFD-1.8): человекочитаемая копия рядом с JSON. */
   const handleExportMarkdown = (): void => {
-    downloadDiaryMarkdown(entries);
+    downloadDiaryMarkdown(entries, tags);
   };
 
   /** Печать в PDF штатным диалогом; вёрстку для бумаги готовит `@media print`. */
@@ -380,7 +417,13 @@ export function App(): ReactElement {
 
     const existing = new Set(entries.map((entry) => entry.id));
     const report = await importDiary(repo, parsed.entries, existing);
+    const tagsRepo = tagsRepoRef.current;
+    const importedTags = [...parsed.tags, ...report.tags];
+    if (tagsRepo !== null && importedTags.length > 0) {
+      await importTags(tagsRepo, importedTags);
+    }
     await refresh();
+    await refreshTags();
 
     const parts = [`добавлено ${String(report.imported)} из ${String(report.total)}`];
     if (report.skipped > 0) parts.push(`дублей ${String(report.skipped)}`);
@@ -499,7 +542,7 @@ export function App(): ReactElement {
               aria-labelledby="tab-insights"
               className="insights"
             >
-              <InsightsPanel entries={entries} />
+              <InsightsPanel entries={entries} tags={tagsWithUsage} ghostStats={ghostStats} />
             </div>
           ) : view === 'settings' ? (
             <div
@@ -545,6 +588,15 @@ export function App(): ReactElement {
                 onChange={handleSettingsChange}
                 onResetCache={handleResetCache}
               />
+              <TagsManagerPanel
+                tags={tags}
+                onSetGroup={(key, group) => {
+                  void setTagGroup(key, group);
+                }}
+                onMerge={(fromKey, toKey) => {
+                  void handleMergeTags(fromKey, toKey);
+                }}
+              />
             </div>
           ) : view === 'data' ? (
             <div id="panel-data" role="tabpanel" aria-labelledby="tab-data" className="data">
@@ -578,7 +630,7 @@ export function App(): ReactElement {
                     className="link"
                     title="Сохранить копию дневника в JSON"
                     onClick={() => {
-                      downloadDiaryJson(entries);
+                      downloadDiaryJson(entries, tags);
                     }}
                   >
                     Сохранить копию
@@ -648,6 +700,14 @@ export function App(): ReactElement {
                       consent={consent}
                       tier={mlState?.tier ?? 'T0'}
                       settings={settings}
+                      tags={tagsWithUsage}
+                      rejectedTags={rejectedTags}
+                      onRejectTag={rejectTag}
+                      aliases={tagAliases}
+                      onGhostConfirmed={recordGhostConfirmed}
+                      onEnsureTag={(tag) => {
+                        void ensureTag(tag);
+                      }}
                       onSave={(patch) => {
                         void saveEntry(selected.id, patch);
                       }}

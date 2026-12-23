@@ -75,4 +75,23 @@ describe('InsightsPanel (TFD-2.13)', () => {
     expect(feb?.querySelectorAll('.pixels__cell').length).toBe(31);
     expect(feb?.querySelectorAll('.pixels__cell--empty').length).toBe(2);
   });
+
+  it('показывает топ тегов и метрики тегов (Фаза 6)', () => {
+    const entries = [
+      { ...makeEntry('a', localIso(2026, 11, 7), 'good'), tags: ['маша'] },
+      { ...makeEntry('b', localIso(2026, 11, 3), 'good'), tags: ['маша', 'работа'] },
+    ];
+    render(
+      <InsightsPanel
+        entries={entries}
+        tags={[{ key: 'маша', display: 'Маша', group: null, kind: 'person', createdAt: 1 }]}
+        ghostStats={{ confirmed: 3, rejected: 1 }}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Топ тегов' })).toBeInTheDocument();
+    expect(screen.getAllByText('Маша').length).toBeGreaterThan(0);
+    expect(screen.getByText('2 из 2')).toBeInTheDocument();
+    expect(screen.getByText('75% (3 из 4)')).toBeInTheDocument();
+  });
 });

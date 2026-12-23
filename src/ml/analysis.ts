@@ -1,4 +1,5 @@
 import type { Analysis, Mood } from '@/entities/entry/schema';
+import type { RawTag } from '@/entities/tag/schema';
 import { analyzeText, type AnalyzeResult, type Engine } from '@/ml/client';
 import type { MlConsent } from '@/ml/consent';
 import { sha256Hex } from '@/ml/hash';
@@ -6,6 +7,7 @@ import { runtimeForTier } from '@/ml/ladder';
 import { PACKS } from '@/ml/packs';
 import type { MlTier } from '@/ml/probe';
 import type { T0Options } from '@/ml/rules/t0';
+import { extractRawTags } from '@/ml/tags';
 
 /**
  * Анализ сохранённой версии записи с кэшем и guards (TFD-2.4, ADR-002).
@@ -76,7 +78,12 @@ export function decideTier(
 }
 
 /** Мапит результат лестницы в поле `Entry.analysis` (кэш по версии текста). */
-export function buildAnalysis(textHash: string, result: AnalyzeResult, now: Date): Analysis {
+export function buildAnalysis(
+  textHash: string,
+  result: AnalyzeResult,
+  now: Date,
+  rawTags: readonly RawTag[] = [],
+): Analysis {
   return {
     textHash,
     source: result.source,
@@ -84,6 +91,7 @@ export function buildAnalysis(textHash: string, result: AnalyzeResult, now: Date
     confidence: result.confidence,
     provenance: { ...result.provenance },
     createdAt: now.toISOString(),
+    rawTags: [...rawTags],
   };
 }
 
@@ -116,6 +124,8 @@ export interface AnalyzeEntryResult {
   readonly source: 'rules' | 'model';
   /** `true` — анализ взят из кэша, повторно не считался. */
   readonly cached: boolean;
+  /** Сырые теги-кандидаты из тела (Фаза 3, ADR-008). */
+  readonly rawTags: readonly RawTag[];
 }
 
 /**
@@ -140,7 +150,13 @@ export async function analyzeEntry(
   const existing = options.existing;
   const modelRef = modelRefForTier(tier);
   if (isAnalysisFresh(existing, textHash, modelRef)) {
-    return { analysis: existing, hintMood: existing.mood, source: existing.source, cached: true };
+    return {
+      analysis: existing,
+      hintMood: existing.mood,
+      source: existing.source,
+      cached: true,
+      rawTags: existing.rawTags ?? extractRawTags(text),
+    };
   }
 
   const engine = tier === 'T0' ? NOOP_ENGINE : await options.createEngine();
@@ -152,10 +168,13 @@ export async function analyzeEntry(
       : { tier, engine, samples, t0: options.t0 },
   );
   const now = (options.now ?? (() => new Date()))();
+  // Сырые теги извлекаются локально (правила) и кэшируются в analysis.rawTags.
+  const rawTags = extractRawTags(text);
   return {
-    analysis: buildAnalysis(textHash, result, now),
+    analysis: buildAnalysis(textHash, result, now, rawTags),
     hintMood: result.mood,
     source: result.source,
     cached: false,
+    rawTags,
   };
 }

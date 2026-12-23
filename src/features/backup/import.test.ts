@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Entry } from '@/entities/entry/schema';
+import type { Tag } from '@/entities/tag/schema';
 import { serializeDiaryExport } from '@/features/backup/export';
-import { importDiary, parseDiaryImport, type ImportTarget } from '@/features/backup/import';
+import {
+  importDiary,
+  importTags,
+  parseDiaryImport,
+  type ImportTarget,
+} from '@/features/backup/import';
 
 const CREATED_AT = new Date(2026, 11, 9, 12, 0, 0).toISOString();
 
@@ -76,5 +82,48 @@ describe('JSON-импорт (TFD-1.8)', () => {
     expect(report.imported).toBe(0);
     expect(report.skipped).toBe(1);
     expect(stored).toEqual([]);
+  });
+});
+
+describe('importTags (ADR-008)', () => {
+  it('импортирует валидные теги и пропускает битые', async () => {
+    const stored: Tag[] = [];
+    const target = {
+      ensure: (tag: Tag) => {
+        stored.push(tag);
+        return Promise.resolve(tag);
+      },
+    };
+
+    const count = await importTags(target, [
+      { key: 'маша', display: 'Маша', group: null, kind: 'person', createdAt: 1 },
+      { key: '', display: '', group: null, kind: null, createdAt: 1 },
+    ]);
+
+    expect(count).toBe(1);
+    expect(stored.map((tag) => tag.key)).toEqual(['маша']);
+  });
+});
+
+describe('импорт legacy-записей (people/situations/goals → tags, ADR-008)', () => {
+  it('конвертирует старые поля в ключи тегов и словарь', async () => {
+    const { stored, repo } = memoryRepo();
+    const legacy = {
+      ...entry('a'),
+      people: ['Аня', 'аня'],
+      situations: ['Работа'],
+      goals: ['Спорт'],
+    };
+
+    const report = await importDiary(repo, [legacy], new Set());
+
+    expect(report.imported).toBe(1);
+    expect(stored[0]?.tags).toEqual(['аня', 'работа', 'спорт']);
+    expect(stored[0]).not.toHaveProperty('people');
+    expect(
+      report.tags
+        .map((tag) => `${tag.key}:${tag.kind ?? ''}`)
+        .sort((left, right) => left.localeCompare(right)),
+    ).toEqual(['аня:person', 'работа:situation', 'спорт:goal']);
   });
 });

@@ -88,7 +88,7 @@ export interface TagMood {
   readonly total: number;
 }
 
-/** Селектор тегов из записи: `people`, `situations` или `goals`. */
+/** Селектор тегов из записи: `Entry.tags` (ключи) или подмножество. */
 export type TagSelector = (entry: Entry) => readonly string[] | undefined;
 
 /**

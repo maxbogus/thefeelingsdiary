@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RawTagSchema } from '@/entities/tag/schema';
 
 /**
  * Модель записи дневника (SPEC §3).
@@ -82,6 +83,11 @@ export const AnalysisSchema = z.object({
     truncated: z.boolean().optional(),
   }),
   createdAt: z.string().min(1),
+  /**
+   * Сырые теги-кандидаты из тела (Фаза 3, ADR-008): кэш до матчинга.
+   * Меняется словарь — перематчиваем это через O(1) `Map.get`, без пересчёта.
+   */
+  rawTags: z.array(RawTagSchema).optional(),
 });
 export type Analysis = z.infer<typeof AnalysisSchema>;
 
@@ -99,12 +105,12 @@ export const EntrySchema = z.object({
    * вложений — не тянет за собой схему/квоту/экспорт файлов (diploma-2020:R1).
    */
   links: z.array(z.url()).optional(),
-  /** Люди, привязанные к записи (свободные теги, diploma-2020:R11-12). */
-  people: z.array(z.string().trim().min(1)).optional(),
-  /** Ситуации, привязанные к записи (свободные теги, diploma-2020:R11-12). */
-  situations: z.array(z.string().trim().min(1)).optional(),
-  /** Цели, к которым относится запись (свободные теги, diploma-2020:R34-35). */
-  goals: z.array(z.string().trim().min(1)).optional(),
+  /**
+   * Ключи тегов записи (нормализованные `normalizeTag`, см. Tag в
+   * entities/tag/schema.ts). Связь запись↔тег — массив ключей (ADR-008);
+   * «люди/ситуации/цели» — это необязательный `kind` тега, а не отдельные поля.
+   */
+  tags: z.array(z.string().trim().min(1)).optional(),
   legacyId: z.number().int().optional(),
   legacyCreated: z.string().optional(),
   analysis: AnalysisSchema.optional(),

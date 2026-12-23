@@ -51,6 +51,16 @@ describe('Markdown-экспорт (TFD-1.8)', () => {
     expect(md).toContain('- [https://example.com/x](https://example.com/x)');
   });
 
+  it('выводит теги записи через display из словаря', () => {
+    const md = buildDiaryMarkdown(
+      [entry('a', { tags: ['маша'] })],
+      new Date(2026, 11, 9, 10, 0, 0),
+      [{ key: 'маша', display: 'Маша', group: null, kind: 'person', createdAt: 1 }],
+    );
+
+    expect(md).toContain('_Теги: Маша_');
+  });
+
   it('имя файла содержит UTC-дату в формате YYYY-MM-DD', () => {
     expect(markdownFileName(new Date(Date.UTC(2026, 11, 9, 10, 0, 0)))).toBe(
       'thefeelingsdiary-2026-12-09.md',

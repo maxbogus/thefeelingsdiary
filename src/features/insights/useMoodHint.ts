@@ -29,6 +29,8 @@ export interface UseMoodHintOptions {
 
 export interface UseMoodHintResult {
   readonly hint: MoodHint | null;
+  /** Прогрев движка (Фаза 6): по первому фокусу на тегах, только с согласием. */
+  readonly warmup: () => void;
 }
 
 /**
@@ -69,6 +71,14 @@ export function useMoodHint({
     return created;
   }, []);
 
+  // Прогрев модели (Фаза 6): по первому фокусу на поле тегов, не на загрузке
+  // страницы и только с согласием. Поднимает воркер заранее; веса грузятся при
+  // первом инференсе.
+  const warmup = useCallback((): void => {
+    if (consent !== 'granted' || tier === 'T0') return;
+    void ensureEngine().catch(() => undefined);
+  }, [consent, tier, ensureEngine]);
+
   const text = entry.text;
 
   useEffect(() => {
@@ -108,5 +118,5 @@ export function useMoodHint({
     };
   }, [text, consent, tier, ensureEngine, thresholds, noSuggest]);
 
-  return { hint };
+  return { hint, warmup };
 }

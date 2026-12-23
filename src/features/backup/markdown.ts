@@ -1,4 +1,5 @@
 import type { Entry } from '@/entities/entry/schema';
+import type { Tag } from '@/entities/tag/schema';
 import { groupByMonth } from '@/entities/entry/group';
 import { downloadTextFile } from '@/features/backup/export';
 import { formatDate } from '@/features/list/entry-format';
@@ -22,7 +23,9 @@ export function markdownFileName(now: Date = new Date()): string {
 export function buildDiaryMarkdown(
   entries: readonly Entry[],
   exportedAt: Date = new Date(),
+  tags: readonly Tag[] = [],
 ): string {
+  const displayOf = new Map(tags.map((tag) => [tag.key, tag.display]));
   const lines: string[] = [
     '# The Feelings Diary',
     '',
@@ -44,6 +47,12 @@ export function buildDiaryMarkdown(
       lines.push(`**${heading}**`, '');
       if (entry.mood !== null) lines.push(`_Настроение: ${MOOD_LABELS[entry.mood]}_`, '');
 
+      // Теги записи (ADR-008): display из словаря, fallback — ключ.
+      if (entry.tags !== undefined && entry.tags.length > 0) {
+        const labels = entry.tags.map((key) => displayOf.get(key) ?? key);
+        lines.push(`_Теги: ${labels.join(', ')}_`, '');
+      }
+
       // Ссылки записи (diploma-2020:R1) — отдельными строками, без бинарных файлов.
       if (entry.links !== undefined && entry.links.length > 0) {
         lines.push(entry.links.map((link) => `- [${link}](${link})`).join('\n'), '');
@@ -59,6 +68,10 @@ export function buildDiaryMarkdown(
 }
 
 /** Скачивает Markdown-копию дневника. */
-export function downloadDiaryMarkdown(entries: readonly Entry[]): void {
-  downloadTextFile(markdownFileName(), buildDiaryMarkdown(entries), 'text/markdown;charset=utf-8');
+export function downloadDiaryMarkdown(entries: readonly Entry[], tags: readonly Tag[] = []): void {
+  downloadTextFile(
+    markdownFileName(),
+    buildDiaryMarkdown(entries, new Date(), tags),
+    'text/markdown;charset=utf-8',
+  );
 }

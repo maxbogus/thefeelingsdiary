@@ -16,15 +16,16 @@ function uniqueDbName(): string {
 }
 
 describe('openTfdDatabase', () => {
-  it('создаёт сторы entries и meta с индексами createdAt и mood', async () => {
+  it('создаёт сторы entries, meta и tags с индексами createdAt и mood', async () => {
     const db = await openTfdDatabase(uniqueDbName());
 
-    expect(Array.from(db.objectStoreNames).sort()).toEqual(['entries', 'meta']);
+    expect(Array.from(db.objectStoreNames).sort()).toEqual(['entries', 'meta', 'tags']);
 
-    const tx = db.transaction('entries');
+    const tx = db.transaction(['entries', 'tags']);
     const store = tx.objectStore('entries');
     expect(store.keyPath).toBe('id');
     expect(Array.from(store.indexNames).sort()).toEqual(['createdAt', 'mood']);
+    expect(tx.objectStore('tags').keyPath).toBe('key');
     await tx.done;
 
     db.close();

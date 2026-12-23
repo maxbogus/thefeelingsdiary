@@ -1417,6 +1417,172 @@
   font: var(--type-entry-text);
 }
 
+/* ---------- единое поле тегов записи (ADR-008) ---------- */
+.tags-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  padding-top: var(--space-1);
+  border-top: 1px dashed var(--color-border);
+}
+
+.tags-field__chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.tags-field__remove {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--color-text-faint);
+  padding: 0;
+  line-height: 1;
+}
+
+.tags-field__combo {
+  position: relative;
+  flex: 1 1 160px;
+  min-width: 120px;
+}
+
+.tags-field__input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  font-size: 13px;
+  color: var(--color-text);
+  padding: 2px 0;
+}
+
+.tags-field__suggestions {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  margin: 2px 0 0;
+  padding: 0;
+  list-style: none;
+  background: var(--color-bg);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 12px rgba(33, 33, 33, 0.12);
+  overflow: hidden;
+}
+
+.tags-field__suggestion {
+  display: block;
+  width: 100%;
+  text-align: left;
+  border: none;
+  background: none;
+  padding: var(--space-1) var(--space-2);
+  font-size: 13px;
+  color: var(--color-text);
+  cursor: pointer;
+}
+
+.tags-field__suggestion--active,
+.tags-field__suggestion:hover {
+  background: var(--color-surface);
+}
+
+.tags-field__ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 1px 6px;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--color-border);
+  background: transparent;
+  font-size: 13px;
+  color: var(--color-text-muted);
+}
+
+.tags-field__ghost-add {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: none;
+  padding: 0;
+  font-size: 13px;
+  color: var(--color-text-muted);
+  cursor: pointer;
+}
+
+.tags-field__ghost-mark {
+  font-size: 11px;
+  color: var(--color-text-faint);
+}
+
+.tags-field__ghost-reject {
+  border: none;
+  background: none;
+  cursor: pointer;
+  color: var(--color-text-faint);
+  padding: 0;
+  line-height: 1;
+}
+
+/* ---------- панель управления тегами (Фаза 5) ---------- */
+.tags-manager__list {
+  list-style: none;
+  margin: var(--space-2) 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.tags-manager__row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.tags-manager__display {
+  min-width: 96px;
+  font: var(--type-entry-text);
+  color: var(--color-text);
+}
+
+.tags-manager__group {
+  flex: 1 1 140px;
+  min-width: 100px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 2px var(--space-1);
+  font: var(--type-entry-text);
+  color: var(--color-text);
+}
+
+.tags-manager__merge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+}
+
+.tags-manager__select {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  padding: 2px var(--space-1);
+  font: var(--type-entry-text);
+  color: var(--color-text);
+}
+
 /* ---------- аналитика: donut, дни недели, год в пикселях ---------- */
 .period-select {
   display: flex;
