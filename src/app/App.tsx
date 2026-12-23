@@ -677,6 +677,7 @@ export function App(): ReactElement {
                 entries={entries}
                 selectedId={selectedId}
                 filter={filter}
+                tags={tags}
                 onFilterChange={setFilter}
                 onCreate={() => {
                   void openCreate();

@@ -7,6 +7,7 @@ import {
   type MoodFilter,
   type PeriodFilter,
 } from '@/entities/entry/filter';
+import type { Tag } from '@/entities/tag/schema';
 import { MOODS } from '@/features/mood/moods';
 
 /**
@@ -31,13 +32,25 @@ export interface ListFiltersProps {
   readonly shown: number;
   /** Сколько записей прошло фильтр. */
   readonly total: number;
+  /** Словарь тегов для чипов фильтра; пустой — секция не показывается. */
+  readonly tags?: readonly Tag[];
 }
 
-export function ListFilters({ filter, onChange, shown, total }: ListFiltersProps): ReactElement {
+export function ListFilters({
+  filter,
+  onChange,
+  shown,
+  total,
+  tags = [],
+}: ListFiltersProps): ReactElement {
   // Свёрнут по умолчанию (TFD-2.16): фильтр не отнимает высоту у ленты, пока
   // пользователь сам его не раскроет. Состояние живёт только в сессии.
   const [open, setOpen] = useState(false);
   const active = isFilterActive(filter);
+  const selectedTags = filter.tags ?? [];
+  const sortedTags = [...tags].sort((left, right) =>
+    left.display.localeCompare(right.display, 'ru'),
+  );
 
   const toggleMood = (value: MoodFilter): void => {
     const already = filter.moods.includes(value);
@@ -45,6 +58,12 @@ export function ListFilters({ filter, onChange, shown, total }: ListFiltersProps
       ? filter.moods.filter((mood) => mood !== value)
       : [...filter.moods, value];
     onChange({ ...filter, moods });
+  };
+
+  const toggleTag = (key: string): void => {
+    const already = selectedTags.includes(key);
+    const next = already ? selectedTags.filter((item) => item !== key) : [...selectedTags, key];
+    onChange({ ...filter, tags: next });
   };
 
   const countLabel =
@@ -89,6 +108,25 @@ export function ListFilters({ filter, onChange, shown, total }: ListFiltersProps
             </button>
           ))}
         </div>
+
+        {sortedTags.length > 0 ? (
+          <div className="filters__row" role="group" aria-label="Фильтр по тегам">
+            {sortedTags.map((tag) => (
+              <button
+                key={tag.key}
+                type="button"
+                className="chip chip--tag"
+                aria-label={`Фильтр по тегу: ${tag.display}`}
+                aria-pressed={selectedTags.includes(tag.key)}
+                onClick={() => {
+                  toggleTag(tag.key);
+                }}
+              >
+                {tag.display}
+              </button>
+            ))}
+          </div>
+        ) : null}
 
         <div className="filters__row">
           <select

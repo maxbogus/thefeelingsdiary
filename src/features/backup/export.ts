@@ -10,7 +10,7 @@ import type { Tag } from '@/entities/tag/schema';
  * ни `legacyId`, ни `analysis`.
  */
 
-export const EXPORT_SCHEMA_VERSION = 1;
+export const EXPORT_SCHEMA_VERSION = 2;
 
 export interface DiaryExport {
   readonly app: 'thefeelingsdiary';

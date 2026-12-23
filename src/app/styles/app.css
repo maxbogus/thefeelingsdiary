@@ -1335,7 +1335,6 @@
   border-bottom: 1px solid var(--color-border);
 }
 
-.tag-field,
 .links-field {
   display: flex;
   flex-wrap: wrap;
@@ -1347,23 +1346,6 @@
   font: var(--type-entry-title);
   color: var(--color-text-muted);
   min-width: 72px;
-}
-
-.tag-field__chips {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
-}
-
-.tag-field__chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 2px 8px;
-  border-radius: var(--radius-sm);
-  background: var(--color-surface);
-  font: var(--type-entry-text);
-  color: var(--color-text);
 }
 
 .tag-field__remove {

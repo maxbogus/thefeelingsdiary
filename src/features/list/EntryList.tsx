@@ -2,6 +2,7 @@ import { Fragment, useEffect, type MouseEvent, type ReactElement } from 'react';
 import { EMPTY_FILTER, type EntryFilter } from '@/entities/entry/filter';
 import type { Entry } from '@/entities/entry/schema';
 import { highlightSegments, normalizeQuery } from '@/entities/entry/search';
+import type { Tag } from '@/entities/tag/schema';
 import { DigestPanel } from '@/features/insights/DigestPanel';
 import { formatDate, preview } from '@/features/list/entry-format';
 import { PAGE_SIZE } from '@/features/list/feed';
@@ -24,6 +25,8 @@ export interface EntryListProps {
   readonly selectedId: string | null;
   readonly filter: EntryFilter;
   readonly onFilterChange: (filter: EntryFilter) => void;
+  /** Словарь тегов для чипов фильтра (ADR-008). */
+  readonly tags?: readonly Tag[];
   /** Открыть экран создания (мобильный вход в пикер настроения, TFD-1.40). */
   readonly onCreate: () => void;
   readonly onSelect: (id: string) => void;
@@ -129,6 +132,7 @@ export function EntryList({
   selectedId,
   filter,
   onFilterChange,
+  tags = [],
   onCreate,
   onSelect,
   onDelete,
@@ -176,6 +180,7 @@ export function EntryList({
           onChange={onFilterChange}
           shown={feed.shown}
           total={feed.total}
+          tags={tags}
         />
 
         {/* Дайджест (TFD-2.8) висит в шапке списка и не скроллится: числа

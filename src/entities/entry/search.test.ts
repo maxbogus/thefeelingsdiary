@@ -56,6 +56,13 @@ describe('entryMatchesQuery', () => {
     expect(entryMatchesQuery(empty, 'слово')).toBe(false);
     expect(entryMatchesQuery(empty, '')).toBe(true);
   });
+
+  it('находит запись по ключу тега (ADR-008)', () => {
+    const entry = makeEntry({ title: 'Без слова в тексте', text: '', tags: ['работа'] });
+
+    expect(entryMatchesQuery(entry, 'работ')).toBe(true);
+    expect(entryMatchesQuery(entry, 'звезда')).toBe(false);
+  });
 });
 
 describe('highlightSegments', () => {

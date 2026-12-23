@@ -25,13 +25,18 @@ export function normalizeQuery(query: string): string {
   return normalizeSearchText(query.trim());
 }
 
-/** Совпадает ли запись с запросом по заголовку или телу. Пустой запрос — все. */
+/** Совпадает ли запись с запросом по заголовку, телу или ключам тегов. Пустой — все. */
 export function entryMatchesQuery(entry: Entry, normalized: string): boolean {
   if (normalized === '') return true;
-  return (
+  if (
     normalizeSearchText(entry.title).includes(normalized) ||
     normalizeSearchText(entry.text).includes(normalized)
-  );
+  ) {
+    return true;
+  }
+  // Ключи тегов уже нормализованы (`normalizeTag`), но прогоняем тем же
+  // `normalizeSearchText`, чтобы «Ё»/регистр в запросе совпадали (ADR-008).
+  return (entry.tags ?? []).some((key) => normalizeSearchText(key).includes(normalized));
 }
 
 /** Сегмент подсветки: кусок текста и признак совпадения. */

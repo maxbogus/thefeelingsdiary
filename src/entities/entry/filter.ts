@@ -25,6 +25,11 @@ export interface EntryFilter {
    * а пока пользователь не ввёл запрос, в объекте фильтра нет лишнего ключа.
    */
   readonly query?: string;
+  /**
+   * Ключи тегов (`normalizeTag`): запись проходит, если имеет хотя бы один из
+   * выбранных (OR, как и у настроений, ADR-008). Пусто/нет — без ограничения.
+   */
+  readonly tags?: readonly string[];
 }
 
 /** Фильтр без ограничений: «Сбросить» возвращает именно этот объект. */
@@ -44,7 +49,10 @@ export const PERIOD_LABELS: Readonly<Record<PeriodFilter, string>> = {
  */
 export function isFilterActive(filter: EntryFilter): boolean {
   return (
-    filter.moods.length > 0 || filter.period !== 'all' || normalizeQuery(filter.query ?? '') !== ''
+    filter.moods.length > 0 ||
+    filter.period !== 'all' ||
+    (filter.tags?.length ?? 0) > 0 ||
+    normalizeQuery(filter.query ?? '') !== ''
   );
 }
 
@@ -79,6 +87,12 @@ export function filterEntries(
     if (filter.moods.length > 0) {
       const mood: MoodFilter = entry.mood ?? 'none';
       if (!filter.moods.includes(mood)) return false;
+    }
+
+    const tags = filter.tags ?? [];
+    if (tags.length > 0) {
+      const entryTags = entry.tags ?? [];
+      if (!tags.some((key) => entryTags.includes(key))) return false;
     }
 
     return entryMatchesQuery(entry, query);

@@ -157,3 +157,36 @@ describe('filterEntries — поиск (TFD-1.7)', () => {
     ).toEqual(['good-day']);
   });
 });
+
+describe('filterEntries — теги (ADR-008)', () => {
+  const entries = [
+    makeEntry('маша', { tags: ['маша'] }),
+    makeEntry('работа', { tags: ['работа'] }),
+    makeEntry('оба', { tags: ['маша', 'работа'] }),
+    makeEntry('нет', {}),
+  ];
+
+  it('фильтрует по одному тегу', () => {
+    const filtered = filterEntries(entries, { moods: [], period: 'all', tags: ['маша'] });
+    expect(filtered.map((entry) => entry.id)).toEqual(['маша', 'оба']);
+  });
+
+  it('мультивыбор тегов работает как OR', () => {
+    const filtered = filterEntries(entries, { moods: [], period: 'all', tags: ['работа'] });
+    expect(filtered.map((entry) => entry.id)).toEqual(['работа', 'оба']);
+  });
+
+  it('тег входит в isFilterActive; пустой список — нет', () => {
+    expect(isFilterActive({ moods: [], period: 'all', tags: ['маша'] })).toBe(true);
+    expect(isFilterActive({ moods: [], period: 'all', tags: [] })).toBe(false);
+  });
+
+  it('теги и настроение применяются вместе', () => {
+    const mixed = [
+      makeEntry('good-tag', { mood: 'good', tags: ['работа'] }),
+      makeEntry('bad-tag', { mood: 'terrible', tags: ['работа'] }),
+    ];
+    const filtered = filterEntries(mixed, { moods: ['good'], period: 'all', tags: ['работа'] });
+    expect(filtered.map((entry) => entry.id)).toEqual(['good-tag']);
+  });
+});

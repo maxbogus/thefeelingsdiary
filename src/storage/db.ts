@@ -1,7 +1,7 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import type { Entry, Mood } from '@/entities/entry/schema';
-import { normalizeTag } from '@/entities/tag/normalize';
-import type { Tag, TagKind } from '@/entities/tag/schema';
+import { convertLegacyTags, hasLegacyTagFields } from '@/entities/tag/legacy';
+import type { Tag } from '@/entities/tag/schema';
 
 /**
  * Схема хранилища (SPEC §3, TFD-1.3).
@@ -92,47 +92,19 @@ export async function openTfdDatabase(name: string = DB_NAME): Promise<IDBPDatab
  */
 export async function migrateLegacyTagFields(db: IDBPDatabase<TfdDatabase>): Promise<number> {
   const raw = (await db.getAll('entries')) as unknown as Record<string, unknown>[];
-  const legacy = raw.filter(
-    (entry) => 'people' in entry || 'situations' in entry || 'goals' in entry,
-  );
+  const legacy = raw.filter((entry) => hasLegacyTagFields(entry));
   if (legacy.length === 0) return 0;
 
   const now = Date.now();
   const dict = new Map<string, Tag>();
   for (const tag of await db.getAll('tags')) dict.set(tag.key, tag);
 
-  const ensure = (value: string, kind: TagKind): string | null => {
-    const key = normalizeTag(value);
-    if (key === '') return null;
-    if (!dict.has(key)) {
-      dict.set(key, { key, display: value.trim(), group: null, kind, createdAt: now });
-    }
-    return key;
-  };
-
   const updates: Record<string, unknown>[] = [];
   const touched = new Set<string>();
   for (const entry of legacy) {
-    const keys = new Set<string>();
-    const collect = (field: string, kind: TagKind): void => {
-      const values = entry[field];
-      if (!Array.isArray(values)) return;
-      for (const value of values) {
-        if (typeof value !== 'string') continue;
-        const key = ensure(value, kind);
-        if (key !== null) keys.add(key);
-      }
-    };
-    collect('people', 'person');
-    collect('situations', 'situation');
-    collect('goals', 'goal');
-    if (Array.isArray(entry.tags)) {
-      for (const value of entry.tags) {
-        if (typeof value === 'string') keys.add(value);
-      }
-    }
-
-    const next: Record<string, unknown> = { ...entry, tags: [...keys] };
+    const { keys, tags } = convertLegacyTags(entry, now);
+    for (const tag of tags) if (!dict.has(tag.key)) dict.set(tag.key, tag);
+    const next: Record<string, unknown> = { ...entry, tags: keys };
     delete next.people;
     delete next.situations;
     delete next.goals;

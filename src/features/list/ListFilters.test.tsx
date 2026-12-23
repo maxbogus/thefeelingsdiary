@@ -2,6 +2,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { EMPTY_FILTER } from '@/entities/entry/filter';
+import type { Tag } from '@/entities/tag/schema';
 import { ListFilters } from '@/features/list/ListFilters';
 
 function renderFilters(overrides: Partial<Parameters<typeof ListFilters>[0]> = {}): void {
@@ -11,6 +12,7 @@ function renderFilters(overrides: Partial<Parameters<typeof ListFilters>[0]> = {
       onChange={overrides.onChange ?? (() => undefined)}
       shown={overrides.shown ?? 0}
       total={overrides.total ?? 0}
+      tags={overrides.tags ?? []}
     />,
   );
 }
@@ -109,5 +111,35 @@ describe('ListFilters', () => {
     renderFilters({ filter: { moods: ['good'], period: 'all' } });
 
     expect(screen.getByText('фильтр')).toBeVisible();
+  });
+
+  it('показывает чипы тегов из словаря и включает тег в фильтр (ADR-008)', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const tags: Tag[] = [
+      { key: 'маша', display: 'Маша', group: null, kind: 'person', createdAt: 1 },
+      { key: 'работа', display: 'работа', group: null, kind: null, createdAt: 1 },
+    ];
+    renderFilters({ tags, onChange });
+
+    const chip = screen.getByRole('button', { name: 'Фильтр по тегу: Маша' });
+    expect(chip).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(chip);
+
+    expect(onChange).toHaveBeenCalledWith({ moods: [], period: 'all', tags: ['маша'] });
+  });
+
+  it('снимает выбранный тег', async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    const tags: Tag[] = [
+      { key: 'маша', display: 'Маша', group: null, kind: 'person', createdAt: 1 },
+    ];
+    renderFilters({ filter: { moods: [], period: 'all', tags: ['маша'] }, tags, onChange });
+
+    await user.click(screen.getByRole('button', { name: 'Фильтр по тегу: Маша' }));
+
+    expect(onChange).toHaveBeenCalledWith({ moods: [], period: 'all', tags: [] });
   });
 });

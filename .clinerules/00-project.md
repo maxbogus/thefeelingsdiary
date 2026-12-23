@@ -10,25 +10,28 @@ src/
   app/            # bootstrap, store (zustand), одноэкранный shell (без роутера)
   app/assets/     # логотипы футера (VK, Alpha Function — с исходного сайта; GitHub — знак репозитория)
   entities/entry/ # zod-модель записи, docToPlaintext, группировка месяцев/дней, фильтр, поиск
+  entities/tag/   # теги (ADR-008): normalize, Tag/schema, legacy, ghost, usage, autocomplete, aliases, merge
   features/
-    editor/       # TipTap, тулбар, автосейв (ленивый чанк)
+    editor/       # TipTap, тулбар, автосейв, единое поле тегов TagsField (ленивый чанк)
+    tags/         # панель «Теги» в Настройках: группы и ручной мерж (TagsManagerPanel, ADR-008)
     list/         # липкие заголовки дат, фильтры, окно ленты (feed/useInfiniteFeed), карточки
     migration/    # Draft→TipTap, dry-run, импорт JSON, откат
     mood/         # выбор настроения (3 состояния)
     search/       # поле поиска (SearchBox); нормализация/подсветка — entities/entry/search.ts
     insights/     # ML-панель, тренды (фаза 2)
     backup/       # экспорт/импорт JSON, Markdown, печать PDF (TFD-1.8)
-  storage/        # IndexedDB (idb), schemaVersion, квоты, репозиторий
+  storage/        # IndexedDB (idb), schemaVersion (v2: стор tags), квоты, репозитории, миграция тегов
   ml/             # worker.ts, client.ts, packs.ts (фаза 2)
   ui/             # примитивы, токены (пока в app/styles/global.css)
-docs/             # SPEC, ADR-001..004, MODELS, MIGRATION, HANDOFF
+docs/             # SPEC, ADR-001..008, MODELS, MIGRATION, HANDOFF
 scripts/          # check-assets.mjs (WASM), check-bundle.mjs (150 КиБ), check-styles.mjs (типографика)
 ```
 
 Ключевые файлы: `docs/SPEC.md` (требования), `docs/ADR-004-origin-and-legacy-data.md`
 (origin, миграция, валидация), `docs/ADR-005-list-rendering.md` (лента: окно,
 контейнмент, порог для виртуализации), `docs/MIGRATION.md` (runbook выкатки и
-откатa).
+откатa), `docs/ADR-008-tags.md` (теги: словарь `tags`, единое поле,
+ghost-чипсы, мерж).
 Дизайн-токены — `src/app/styles/global.css` (шкала и цвета исходного сайта,
 TFD-1.17), стили экранов — `src/app/styles/app.css`.
 
@@ -92,3 +95,11 @@ make secrets-scan   # gitleaks по индексированным измене�
     `position: fixed`. Экраны переключает `data-screen` (при `data-layout`;
     на ≤860px каркас одноколоночный), без JS-брейкпоинтов. `@media print`
     обязан снимать `height/overflow`, иначе PDF получит один экран.
+13. **Теги — единый словарь и ключи `normalizeTag` (ADR-008).** Запись хранит
+    ключи `Entry.tags: string[]`; словарь — стор `tags` (keyPath `key` =
+    `normalizeTag(display)`, контракт менять нельзя); `people/situations/goals` —
+    это `kind` тега, а не отдельные поля. Миграция IDB v1→v2 идемпотентна; мерж —
+    только по кнопке (`meta.tagAliases` + append-only `meta.tagMerges`),
+    auto-мержа нет; ghost-чипсы добавляются только кликом (без клика `tags` не
+    меняется). Фильтр ленты по тегам — `EntryFilter.tags` (OR), поиск — ещё и по
+    ключам тегов.
